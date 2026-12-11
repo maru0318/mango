@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>우리집 앞마당 불멍 — 고요한 밤의 화롯불 명상 V.1.0</title>
+    <title>우리집 앞마당 불멍 — 고요한 밤의 화롯불 명상</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Gowun Batang & Noto Sans KR -->
@@ -52,7 +52,7 @@
 
         /* UI 레이어 부드러운 전환 */
         .ui-layer {
-            transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
             z-index: 10;
         }
 
@@ -64,7 +64,7 @@
 
         /* 유리질감 한지 스타일 패널 */
         .hanji-panel {
-            background: rgba(16, 18, 24, 0.72);
+            background: rgba(16, 18, 24, 0.74);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
             border: 1px solid rgba(255, 235, 205, 0.14);
@@ -109,7 +109,6 @@
             cursor: pointer;
         }
 
-        /* 은은한 발광 애니메이션 */
         @keyframes pulseGlow {
             0%, 100% { opacity: 0.65; }
             50% { opacity: 1; }
@@ -123,7 +122,7 @@
             background: linear-gradient(135deg, #f3ede0 0%, #e5dcc8 100%);
             color: #2c251d;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), inset 0 0 25px rgba(168, 145, 110, 0.35);
-            transition: all 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 1.15s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .hanji-burning {
@@ -139,7 +138,7 @@
 </head>
 <body class="relative w-full h-full select-none">
 
-    <!-- 메인 앞마당 & 치미니아 화로 & 강아지 캔버스 -->
+    <!-- 메인 앞마당 & 치미니아 화로 & 반려견 '방울이' 캔버스 -->
     <canvas id="fireCanvas"></canvas>
 
     <!-- 상단 헤더 바 -->
@@ -192,7 +191,7 @@
     <!-- 상단 안내 메시지 토스트 -->
     <div id="zenToast" class="ui-layer fixed top-20 left-1/2 -translate-x-1/2 pointer-events-none transition-opacity duration-1000 opacity-90 text-center px-4 w-full max-w-md">
         <p id="zenQuoteText" class="font-serif-kr text-xs sm:text-sm text-amber-100/75 tracking-widest drop-shadow">
-            마당 바닥을 클릭해 강아지를 부르거나 화로를 터치해 불꽃을 피워보세요
+            마당 바닥을 클릭해 방울이를 부르거나 화로를 터치해 불꽃을 피워보세요
         </p>
     </div>
 
@@ -271,7 +270,7 @@
         </div>
 
         <!-- 하단 액션 바 -->
-        <nav class="pointer-events-auto hanji-panel px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-3xl flex items-center gap-1.5 sm:gap-3 max-w-full overflow-x-auto">
+        <nav class="pointer-events-auto hanji-panel px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-3xl flex items-center gap-1.5 sm:gap-2.5 max-w-full overflow-x-auto">
             <button id="addLogBtn" class="group flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl bg-amber-600/25 hover:bg-amber-600/40 active:scale-95 border border-amber-500/40 text-amber-100 transition-all shrink-0">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
@@ -284,7 +283,14 @@
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-orange-300 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
                 </svg>
-                <span class="text-[11px] sm:text-xs font-medium">강아지 쓰다듬기</span>
+                <span class="text-[11px] sm:text-xs font-medium">방울이 쓰다듬기</span>
+            </button>
+
+            <button id="toggleNameTagBtn" class="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl bg-amber-500/15 hover:bg-white/10 active:scale-95 text-amber-200 transition-all shrink-0">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                </svg>
+                <span id="nameTagBtnLabel" class="text-[11px] sm:text-xs">이름표 끄기</span>
             </button>
 
             <button id="toggleLightsBtn" class="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl bg-amber-500/15 hover:bg-white/10 active:scale-95 text-amber-200 transition-all shrink-0">
@@ -362,6 +368,7 @@
     <script>
         /**
          * 1. Web Audio API 실시간 앞마당 밤 사운드스케이프 엔진
+         * 오디오 컨텍스트 생성·복구·파라미터 변경 시 예외가 발생해도 앱 동작에 지장이 없도록 안전하게 처리합니다.
          */
         class YardSoundEngine {
             constructor() {
@@ -406,9 +413,22 @@
                 }
             }
 
+            _safeResume() {
+                try {
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        const res = this.ctx.resume();
+                        if (res && typeof res.catch === 'function') {
+                            res.catch(() => {});
+                        }
+                    }
+                } catch (err) {
+                    // 무시
+                }
+            }
+
             _createNoiseBuffer(type = 'white', duration = 4) {
                 const sampleRate = this.ctx.sampleRate;
-                const length = sampleRate * duration;
+                const length = Math.max(1, sampleRate * duration);
                 const buffer = this.ctx.createBuffer(1, length, sampleRate);
                 const data = buffer.getChannelData(0);
 
@@ -531,11 +551,15 @@
 
             _startCrackleLoop() {
                 const triggerCrackle = () => {
-                    if (this.isPlaying && this.ctx && this.volumes.fire > 0.02) {
-                        this._playSingleCrackle();
-                        if (Math.random() < 0.35 + this.fireBoost * 0.4) {
-                            setTimeout(() => this._playSingleCrackle(true), 40 + Math.random() * 90);
+                    try {
+                        if (this.isPlaying && this.ctx && this.volumes.fire > 0.02) {
+                            this._playSingleCrackle();
+                            if (Math.random() < 0.35 + this.fireBoost * 0.4) {
+                                setTimeout(() => this._playSingleCrackle(true), 40 + Math.random() * 90);
+                            }
                         }
+                    } catch (err) {
+                        // 무시
                     }
                     const nextDelay = Math.max(45, (140 + Math.random() * 480) * (1 - this.fireBoost * 0.6));
                     this.crackleTimer = setTimeout(triggerCrackle, nextDelay);
@@ -547,7 +571,7 @@
                 if (!this.ctx || !this.isPlaying) return;
                 const now = this.ctx.currentTime;
                 const duration = isSmall ? 0.018 : (0.025 + Math.random() * 0.035);
-                const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+                const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
                 const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
                 const data = buffer.getChannelData(0);
 
@@ -566,8 +590,8 @@
 
                 const envGain = this.ctx.createGain();
                 const peak = (isSmall ? 0.25 : 0.55) * (0.5 + Math.random() * 0.7) * (1 + this.fireBoost * 0.6);
-                envGain.gain.setValueAtTime(peak, now);
-                envGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                envGain.gain.setValueAtTime(Math.max(0.0001, peak), now);
+                envGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
                 noise.connect(filter);
                 filter.connect(envGain);
@@ -577,29 +601,35 @@
             }
 
             triggerWoodBurst() {
-                this.init();
-                if (!this.ctx) return;
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume().catch(() => {});
-                }
+                try {
+                    this.init();
+                    this._safeResume();
+                    if (!this.ctx) return;
 
-                this.fireBoost = 1.0;
-                const decayInterval = setInterval(() => {
-                    this.fireBoost = Math.max(0, this.fireBoost - 0.04);
-                    if (this.fireBoost <= 0) clearInterval(decayInterval);
-                }, 150);
+                    this.fireBoost = 1.0;
+                    const decayInterval = setInterval(() => {
+                        this.fireBoost = Math.max(0, this.fireBoost - 0.04);
+                        if (this.fireBoost <= 0) clearInterval(decayInterval);
+                    }, 150);
 
-                if (this.isPlaying) {
-                    for (let i = 0; i < 6; i++) {
-                        setTimeout(() => this._playSingleCrackle(false), i * 85 + Math.random() * 50);
+                    if (this.isPlaying) {
+                        for (let i = 0; i < 6; i++) {
+                            setTimeout(() => this._playSingleCrackle(false), i * 85 + Math.random() * 50);
+                        }
                     }
+                } catch (err) {
+                    // 무시
                 }
             }
 
             _startCricketLoop() {
                 const scheduleCricket = () => {
-                    if (this.isPlaying && this.autoCricket && this.ctx) {
-                        this.playCricketChirp();
+                    try {
+                        if (this.isPlaying && this.autoCricket && this.ctx) {
+                            this.playCricketChirp();
+                        }
+                    } catch (err) {
+                        // 무시
                     }
                     const nextTime = 3500 + Math.random() * 6500;
                     this.cricketTimer = setTimeout(scheduleCricket, nextTime);
@@ -634,128 +664,140 @@
             }
 
             playDogHappyReaction() {
-                this.init();
-                if (!this.ctx) return;
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume().catch(() => {});
+                try {
+                    this.init();
+                    this._safeResume();
+                    if (!this.ctx) return;
+
+                    const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
+                    const now = this.ctx.currentTime;
+
+                    const voiceOsc = this.ctx.createOscillator();
+                    const voiceGain = this.ctx.createGain();
+                    voiceOsc.type = 'sine';
+                    voiceOsc.frequency.setValueAtTime(420, now + 0.02);
+                    voiceOsc.frequency.exponentialRampToValueAtTime(620, now + 0.18);
+                    voiceOsc.frequency.exponentialRampToValueAtTime(490, now + 0.35);
+
+                    voiceGain.gain.setValueAtTime(0.0001, now + 0.02);
+                    voiceGain.gain.linearRampToValueAtTime(0.036, now + 0.10);
+                    voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+                    voiceOsc.connect(voiceGain);
+                    voiceGain.connect(targetDest);
+                    voiceOsc.start(now + 0.02);
+                    voiceOsc.stop(now + 0.40);
+                } catch (err) {
+                    // 무시
                 }
-
-                const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
-                const now = this.ctx.currentTime;
-
-                const voiceOsc = this.ctx.createOscillator();
-                const voiceGain = this.ctx.createGain();
-                voiceOsc.type = 'sine';
-                voiceOsc.frequency.setValueAtTime(420, now + 0.02);
-                voiceOsc.frequency.exponentialRampToValueAtTime(620, now + 0.18);
-                voiceOsc.frequency.exponentialRampToValueAtTime(490, now + 0.35);
-
-                voiceGain.gain.setValueAtTime(0.0001, now + 0.02);
-                voiceGain.gain.linearRampToValueAtTime(0.036, now + 0.10);
-                voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
-
-                voiceOsc.connect(voiceGain);
-                voiceGain.connect(targetDest);
-                voiceOsc.start(now + 0.02);
-                voiceOsc.stop(now + 0.40);
             }
 
             playPawStep() {
-                this.init();
-                if (!this.ctx) return;
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume().catch(() => {});
-                }
+                try {
+                    this.init();
+                    this._safeResume();
+                    if (!this.ctx) return;
 
-                const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
-                const now = this.ctx.currentTime;
+                    const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
+                    const now = this.ctx.currentTime;
 
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(145 + Math.random() * 25, now);
-                osc.frequency.exponentialRampToValueAtTime(55, now + 0.045);
-
-                gain.gain.setValueAtTime(0.0001, now);
-                gain.gain.linearRampToValueAtTime(0.028, now + 0.006);
-                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-
-                osc.connect(gain);
-                gain.connect(targetDest);
-                osc.start(now);
-                osc.stop(now + 0.055);
-            }
-
-            playCompletionChime() {
-                this.init();
-                if (!this.ctx) return;
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume().catch(() => {});
-                }
-
-                const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
-                const now = this.ctx.currentTime;
-                const notes = [523.25, 659.25, 783.99, 1046.50];
-
-                notes.forEach((freq, i) => {
-                    const start = now + i * 0.45;
                     const osc = this.ctx.createOscillator();
                     const gain = this.ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(freq, start);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(145 + Math.random() * 25, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.045);
 
-                    gain.gain.setValueAtTime(0.0001, start);
-                    gain.gain.linearRampToValueAtTime(0.09, start + 0.02);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, start + 3.2);
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.linearRampToValueAtTime(0.028, now + 0.006);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
 
                     osc.connect(gain);
                     gain.connect(targetDest);
-                    osc.start(start);
-                    osc.stop(start + 3.3);
-                });
+                    osc.start(now);
+                    osc.stop(now + 0.055);
+                } catch (err) {
+                    // 무시
+                }
+            }
+
+            playCompletionChime() {
+                try {
+                    this.init();
+                    this._safeResume();
+                    if (!this.ctx) return;
+
+                    const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
+                    const now = this.ctx.currentTime;
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+
+                    notes.forEach((freq, i) => {
+                        const start = now + i * 0.45;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, start);
+
+                        gain.gain.setValueAtTime(0.0001, start);
+                        gain.gain.linearRampToValueAtTime(0.09, start + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, start + 3.2);
+
+                        osc.connect(gain);
+                        gain.connect(targetDest);
+                        osc.start(start);
+                        osc.stop(start + 3.3);
+                    });
+                } catch (err) {
+                    // 무시
+                }
             }
 
             togglePlay() {
-                this.init();
-                if (!this.ctx) return false;
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume().catch(() => {});
-                }
+                try {
+                    this.init();
+                    this._safeResume();
+                    if (!this.ctx || !this.masterGain) return false;
 
-                const now = this.ctx.currentTime;
-                if (!this.isPlaying) {
-                    this.isPlaying = true;
-                    this.masterGain.gain.cancelScheduledValues(now);
-                    this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
-                    this.masterGain.gain.linearRampToValueAtTime(0.85, now + 1.0);
-                } else {
-                    this.isPlaying = false;
-                    this.masterGain.gain.cancelScheduledValues(now);
-                    this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
-                    this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
+                    const now = this.ctx.currentTime;
+                    if (!this.isPlaying) {
+                        this.isPlaying = true;
+                        this.masterGain.gain.cancelScheduledValues(now);
+                        this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
+                        this.masterGain.gain.linearRampToValueAtTime(0.85, now + 1.0);
+                    } else {
+                        this.isPlaying = false;
+                        this.masterGain.gain.cancelScheduledValues(now);
+                        this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
+                        this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
+                    }
+                    return this.isPlaying;
+                } catch (err) {
+                    return this.isPlaying;
                 }
-                return this.isPlaying;
             }
 
             setChannelVolume(channel, value0to100) {
-                const v = value0to100 / 100;
+                const v = Math.max(0, Math.min(1, value0to100 / 100));
                 this.volumes[channel] = v;
                 if (!this.ctx) return;
 
-                const now = this.ctx.currentTime;
-                if (channel === 'fire' && this.fireBaseGain && this.crackleGain) {
-                    this.fireBaseGain.gain.setTargetAtTime(v * 0.55, now, 0.1);
-                    this.crackleGain.gain.setTargetAtTime(v * 0.85, now, 0.1);
-                } else if (channel === 'wind' && this.windGain) {
-                    this.windGain.gain.setTargetAtTime(v * 0.45, now, 0.1);
-                } else if (channel === 'rain' && this.rainGain) {
-                    this.rainGain.gain.setTargetAtTime(v * 0.35, now, 0.1);
+                try {
+                    const now = this.ctx.currentTime;
+                    if (channel === 'fire' && this.fireBaseGain && this.crackleGain) {
+                        this.fireBaseGain.gain.setTargetAtTime(v * 0.55, now, 0.1);
+                        this.crackleGain.gain.setTargetAtTime(v * 0.85, now, 0.1);
+                    } else if (channel === 'wind' && this.windGain) {
+                        this.windGain.gain.setTargetAtTime(v * 0.45, now, 0.1);
+                    } else if (channel === 'rain' && this.rainGain) {
+                        this.rainGain.gain.setTargetAtTime(v * 0.35, now, 0.1);
+                    }
+                } catch (err) {
+                    // 무시
                 }
             }
         }
 
         /**
-         * 2. HTML5 Canvas '우리집 앞마당 & 원뿔형 주철 치미니아 화로 & 목줄 없는 강아지' 렌더링 엔진
+         * 2. HTML5 Canvas '우리집 앞마당 & 원뿔형 주철 치미니아 화로 & 반려견 방울이' 렌더링 엔진
          */
         class HomeYardFireRenderer {
             constructor(canvas) {
@@ -767,6 +809,8 @@
 
                 this.theme = 'yard';
                 this.stringLightsOn = true;
+                this.showNameTag = true;
+                this.immersiveMode = false;
                 this.fireIntensity = 1.0;
                 this.targetIntensity = 1.0;
 
@@ -775,9 +819,9 @@
                 this.chimneySmokes = [];
                 this.stars = [];
                 this.loveHearts = [];
+                this.sparkles = [];
                 this.moveMarkers = [];
 
-                // 초기 기준 좌표 설정 (resize에서 화면 크기에 맞춰 재계산)
                 this.chimineaX = this.width * 0.50;
                 this.chimineaBaseY = this.height * 0.83;
                 this.scale = 1.0;
@@ -800,7 +844,9 @@
                     targetLook: 0,
                     nextLookSwitch: 3.5,
                     earTwitch: 0,
-                    hitBox: { x: 0, y: 0, r: 50 }
+                    tagX: null,
+                    tagY: null,
+                    hitBox: { x: 0, y: 0, r: 54 }
                 };
 
                 this.time = 0;
@@ -809,8 +855,8 @@
             }
 
             resize() {
-                const prevW = this.width || window.innerWidth || 800;
-                const prevH = this.height || window.innerHeight || 600;
+                const prevW = Math.max(1, this.width || window.innerWidth || 800);
+                const prevH = Math.max(1, this.height || window.innerHeight || 600);
 
                 this.width = Math.max(320, window.innerWidth || 800);
                 this.height = Math.max(400, window.innerHeight || 600);
@@ -840,6 +886,8 @@
                     this.dog.y = initPos.y;
                     this.dog.targetX = this.dog.x;
                     this.dog.targetY = this.dog.y;
+                    this.dog.tagX = this.dog.x;
+                    this.dog.tagY = this.dog.y - 98 * this.scale;
                 } else {
                     const rx = this.dog.x / prevW;
                     const ry = this.dog.y / prevH;
@@ -859,7 +907,15 @@
             }
 
             setStringLights(isOn) {
-                this.stringLightsOn = isOn;
+                this.stringLightsOn = Boolean(isOn);
+            }
+
+            setShowNameTag(show) {
+                this.showNameTag = Boolean(show);
+            }
+
+            setImmersiveMode(hidden) {
+                this.immersiveMode = Boolean(hidden);
             }
 
             stokeFire(extraEmbers = 35) {
@@ -888,6 +944,19 @@
                         size: (6 + Math.random() * 4) * this.scale,
                         life: 1.0,
                         decay: 0.014 + Math.random() * 0.006,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+
+                for (let j = 0; j < 7; j++) {
+                    this.sparkles.push({
+                        x: hb.x + (Math.random() - 0.5) * 46 * this.scale,
+                        y: hb.y - 44 * this.scale + (Math.random() - 0.5) * 24 * this.scale,
+                        vx: (Math.random() - 0.5) * 0.8,
+                        vy: -(0.4 + Math.random() * 0.6) * this.scale,
+                        radius: (1.6 + Math.random() * 1.8) * this.scale,
+                        life: 1.0,
+                        decay: 0.022 + Math.random() * 0.01,
                         phase: Math.random() * Math.PI * 2
                     });
                 }
@@ -1031,7 +1100,7 @@
                 this.time += 0.016;
                 this.fireIntensity += (this.targetIntensity - this.fireIntensity) * 0.05;
 
-                const flameCount = Math.floor(4 * this.fireIntensity);
+                const flameCount = Math.max(1, Math.floor(4 * this.fireIntensity));
                 for (let i = 0; i < flameCount; i++) {
                     this._spawnFlame();
                 }
@@ -1129,6 +1198,20 @@
                 }
                 this.dog.earTwitch *= 0.88;
 
+                const depthRatio = Math.max(0.78, Math.min(1.08, 0.82 + ((this.dog.y - this.height * 0.48) / (this.height * 0.42)) * 0.24));
+                const effScale = this.scale * depthRatio;
+                const headTopOffset = this.dog.isMoving ? 62 * effScale : 96 * effScale;
+                const desiredTagX = this.dog.x;
+                const desiredTagY = this.dog.y - headTopOffset + Math.sin(this.time * 2.6) * 2.2 * effScale;
+
+                if (this.dog.tagX === null || this.dog.tagY === null) {
+                    this.dog.tagX = desiredTagX;
+                    this.dog.tagY = desiredTagY;
+                } else {
+                    this.dog.tagX += (desiredTagX - this.dog.tagX) * 0.18;
+                    this.dog.tagY += (desiredTagY - this.dog.tagY) * 0.18;
+                }
+
                 for (let i = this.loveHearts.length - 1; i >= 0; i--) {
                     const ht = this.loveHearts[i];
                     ht.phase += 0.08;
@@ -1137,6 +1220,17 @@
                     ht.life -= ht.decay;
                     if (ht.life <= 0) {
                         this.loveHearts.splice(i, 1);
+                    }
+                }
+
+                for (let j = this.sparkles.length - 1; j >= 0; j--) {
+                    const sp = this.sparkles[j];
+                    sp.phase += 0.18;
+                    sp.x += sp.vx;
+                    sp.y += sp.vy;
+                    sp.life -= sp.decay;
+                    if (sp.life <= 0) {
+                        this.sparkles.splice(j, 1);
                     }
                 }
 
@@ -1179,9 +1273,12 @@
                     this._drawYardDog(ctx);
                 }
 
+                this._drawDogNameTag(ctx);
+
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
                 this._drawEmbers(ctx);
+                this._drawSparkles(ctx);
                 ctx.restore();
 
                 this._drawLoveHearts(ctx);
@@ -1755,6 +1852,71 @@
                 }
             }
 
+            _drawDogNameTag(ctx) {
+                if (!this.showNameTag || this.immersiveMode) return;
+                if (this.dog.tagX === null || this.dog.tagY === null) return;
+
+                const depthRatio = Math.max(0.78, Math.min(1.08, 0.82 + ((this.dog.y - this.height * 0.48) / (this.height * 0.42)) * 0.24));
+                const s = Math.max(0.78, Math.min(1.22, this.scale * depthRatio));
+                const happy = this.dog.happyTimer > 0;
+
+                const label = '방울이';
+                const fontSize = Math.round(12.5 * s);
+
+                ctx.save();
+                ctx.font = `700 ${fontSize}px "Gowun Batang", "Noto Sans KR", serif`;
+                const textW = ctx.measureText(label).width;
+                const padX = 10 * s;
+                const badgeW = textW + padX * 2;
+                const badgeH = 22 * s;
+                const bx = this.dog.tagX;
+                const by = this.dog.tagY;
+
+                const glow = ctx.createRadialGradient(bx, by, 2 * s, bx, by, badgeW * 0.72);
+                glow.addColorStop(0, happy ? 'rgba(251, 191, 36, 0.36)' : 'rgba(245, 158, 11, 0.16)');
+                glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.ellipse(bx, by, badgeW * 0.75, badgeH * 0.9, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = happy ? 'rgba(38, 25, 14, 0.88)' : 'rgba(18, 20, 26, 0.80)';
+                ctx.strokeStyle = happy ? 'rgba(251, 191, 36, 0.75)' : 'rgba(255, 224, 178, 0.32)';
+                ctx.lineWidth = 1.2 * s;
+                ctx.beginPath();
+                ctx.roundRect(bx - badgeW / 2, by - badgeH / 2, badgeW, badgeH, badgeH / 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = happy ? '#fde68a' : '#fff7ed';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, bx, by + 0.5 * s);
+                ctx.restore();
+            }
+
+            _drawSparkles(ctx) {
+                for (const sp of this.sparkles) {
+                    const pulse = 0.55 + 0.45 * Math.sin(this.time * 14 + sp.phase);
+                    ctx.save();
+                    ctx.translate(sp.x, sp.y);
+                    ctx.fillStyle = `rgba(255, 240, 190, ${sp.life * pulse * 0.95})`;
+                    const r = sp.radius * (0.7 + 0.5 * pulse);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -r * 1.6);
+                    ctx.lineTo(r * 0.45, -r * 0.45);
+                    ctx.lineTo(r * 1.6, 0);
+                    ctx.lineTo(r * 0.45, r * 0.45);
+                    ctx.lineTo(0, r * 1.6);
+                    ctx.lineTo(-r * 0.45, r * 0.45);
+                    ctx.lineTo(-r * 1.6, 0);
+                    ctx.lineTo(-r * 0.45, -r * 0.45);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
             _drawYardDog(ctx) {
                 const depthRatio = Math.max(0.78, Math.min(1.08, 0.82 + ((this.dog.y - this.height * 0.48) / (this.height * 0.42)) * 0.24));
                 const s = this.scale * depthRatio;
@@ -2168,7 +2330,13 @@
             }
             requestAnimationFrame(animate);
 
-            window.addEventListener('resize', () => renderer.resize());
+            window.addEventListener('resize', () => {
+                try {
+                    renderer.resize();
+                } catch (err) {
+                    console.error('리사이즈 오류:', err);
+                }
+            });
 
             const topBar = document.getElementById('topBar');
             const bottomDock = document.getElementById('bottomDock');
@@ -2234,7 +2402,7 @@
                 if (renderer.isPointOnDog(clickX, clickY)) {
                     renderer.petDog();
                     soundEngine.playDogHappyReaction();
-                    showZenMessage('강아지가 반갑게 꼬리를 흔들며 고개를 갸웃거립니다.');
+                    showZenMessage('방울이가 반갑게 꼬리를 흔들며 눈웃음을 짓습니다.');
                     return;
                 }
 
@@ -2264,7 +2432,30 @@
                 e.stopPropagation();
                 renderer.petDog();
                 soundEngine.playDogHappyReaction();
-                showZenMessage('강아지를 쓰다듬자 눈웃음을 지으며 꼬리를 살랑살랑 흔듭니다.');
+                showZenMessage('방울이를 쓰다듬자 눈웃음을 지으며 꼬리를 살랑살랑 흔듭니다.');
+            });
+
+            const toggleNameTagBtn = document.getElementById('toggleNameTagBtn');
+            const nameTagBtnLabel = document.getElementById('nameTagBtnLabel');
+            function syncNameTagButtonUI(show) {
+                if (!nameTagBtnLabel || !toggleNameTagBtn) return;
+                if (show) {
+                    nameTagBtnLabel.textContent = '이름표 끄기';
+                    toggleNameTagBtn.classList.add('bg-amber-500/15', 'text-amber-200');
+                    toggleNameTagBtn.classList.remove('text-stone-300');
+                } else {
+                    nameTagBtnLabel.textContent = '이름표 켜기';
+                    toggleNameTagBtn.classList.remove('bg-amber-500/15', 'text-amber-200');
+                    toggleNameTagBtn.classList.add('text-stone-300');
+                }
+            }
+
+            toggleNameTagBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const nextShow = !renderer.showNameTag;
+                renderer.setShowNameTag(nextShow);
+                syncNameTagButtonUI(nextShow);
+                showZenMessage(nextShow ? "방울이 머리 위 '방울이' 이름표를 띄웠습니다." : '방울이 이름표를 숨겼습니다.');
             });
 
             const toggleLightsBtn = document.getElementById('toggleLightsBtn');
@@ -2304,6 +2495,7 @@
 
             function setImmersiveMode(hide) {
                 isImmersive = hide;
+                renderer.setImmersiveMode(hide);
                 if (hide) {
                     closeAllPanels();
                     topBar.classList.add('ui-hidden');
