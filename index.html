@@ -6,12 +6,12 @@
     <title>우리집 앞마당 불멍 — 고요한 밤의 화롯불 명상</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Gowun Batang (서정적인 명조체) & Noto Sans KR -->
+    <!-- Google Fonts: Gowun Batang & Noto Sans KR -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
     <style>
-        /* 기본 스타일 및 커스텀 폰트 설정 */
+        /* 기본 스타일 및 커스텀 폰트 변수 */
         :root {
             --font-serif: 'Gowun Batang', serif;
             --font-sans: 'Noto Sans KR', sans-serif;
@@ -38,7 +38,7 @@
             font-family: var(--font-serif);
         }
 
-        /* 캔버스 전체 화면 배치 */
+        /* 전체 화면 인터랙티브 캔버스 */
         #fireCanvas {
             position: fixed;
             top: 0;
@@ -50,9 +50,9 @@
             cursor: pointer;
         }
 
-        /* UI 레이어 전환 트랜지션 */
+        /* UI 레이어 부드러운 전환 */
         .ui-layer {
-            transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
             z-index: 10;
         }
 
@@ -62,22 +62,22 @@
             transform: translateY(6px);
         }
 
-        /* 유리질감(Glassmorphism) 어두운 한지 스타일 패널 */
+        /* 유리질감 한지 스타일 패널 */
         .hanji-panel {
-            background: rgba(16, 18, 24, 0.68);
+            background: rgba(16, 18, 24, 0.72);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(255, 235, 205, 0.12);
+            border: 1px solid rgba(255, 235, 205, 0.14);
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
         }
 
-        /* 커스텀 레인지 슬라이더 (사운드 믹서용) */
+        /* 사운드 믹서 슬라이더 */
         input[type="range"].zen-slider {
             -webkit-appearance: none;
             appearance: none;
             width: 100%;
             height: 4px;
-            background: rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.16);
             border-radius: 999px;
             outline: none;
         }
@@ -89,7 +89,7 @@
             height: 14px;
             border-radius: 50%;
             background: #f59e0b;
-            box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.75);
             cursor: pointer;
             transition: transform 0.15s ease, background-color 0.15s ease;
         }
@@ -105,11 +105,11 @@
             border: none;
             border-radius: 50%;
             background: #f59e0b;
-            box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.75);
             cursor: pointer;
         }
 
-        /* 은은한 숨쉬기 애니메이션 */
+        /* 은은한 발광 애니메이션 */
         @keyframes pulseGlow {
             0%, 100% { opacity: 0.65; }
             50% { opacity: 1; }
@@ -118,7 +118,7 @@
             animation: pulseGlow 4s infinite ease-in-out;
         }
 
-        /* 한지 쪽지 타들어가는 효과용 스타일 */
+        /* 고민 태우기 한지 쪽지 효과 */
         .hanji-paper {
             background: linear-gradient(135deg, #f3ede0 0%, #e5dcc8 100%);
             color: #2c251d;
@@ -132,7 +132,6 @@
             opacity: 0;
         }
 
-        /* 스크롤바 숨김 */
         ::-webkit-scrollbar {
             display: none;
         }
@@ -140,18 +139,16 @@
 </head>
 <body class="relative w-full h-full select-none">
 
-    <!-- 메인 불멍 & 산사 밤풍경 캔버스 -->
+    <!-- 메인 앞마당 & 치미니아 화로 & 강아지 캔버스 -->
     <canvas id="fireCanvas"></canvas>
 
-    <!-- 상단 헤더 영역 (공간 선택, 타이머 표시, UI 숨김, 오디오 시작/음소거) -->
+    <!-- 상단 헤더 바 -->
     <header id="topBar" class="ui-layer fixed top-0 left-0 right-0 p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
-        <!-- 좌측: 앞마당 공간 및 타이틀 -->
         <div class="flex items-center gap-3 pointer-events-auto">
             <div class="hanji-panel px-3.5 py-2 rounded-2xl flex items-center gap-2.5">
                 <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse-slow"></span>
                 <span class="font-serif-kr text-sm sm:text-base font-bold tracking-wider text-amber-100/90">우리집 앞마당 불멍</span>
                 <span class="text-white/20">|</span>
-                <!-- 앞마당 분위기 선택 드롭다운 -->
                 <select id="roomSelector" aria-label="앞마당 분위기 선택" class="bg-transparent text-xs sm:text-sm text-stone-300 focus:outline-none cursor-pointer pr-1 font-serif-kr">
                     <option value="yard" class="bg-stone-900 text-stone-200">비 갠 뒤 앞마당 · 밤</option>
                     <option value="cozy" class="bg-stone-900 text-stone-200">알전구 가득한 밤마당</option>
@@ -160,7 +157,7 @@
             </div>
         </div>
 
-        <!-- 중앙: 명상 타이머 카운트다운 표시 (활성화 시 보임) -->
+        <!-- 명상 타이머 카운트다운 배지 -->
         <div id="timerDisplayBadge" class="hidden pointer-events-auto hanji-panel px-4 py-1.5 rounded-full flex items-center gap-2 text-amber-200/90 text-xs sm:text-sm font-serif-kr tracking-widest">
             <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -168,17 +165,14 @@
             <span id="timerCountdownText">10:00</span>
         </div>
 
-        <!-- 우측: 오디오 토글 & 몰입 모드(UI 숨김) -->
+        <!-- 우측 오디오 & 몰입 모드 버튼 -->
         <div class="flex items-center gap-2 sm:gap-2.5 pointer-events-auto">
-            <!-- 소리 켜기/끄기 버튼 -->
             <button id="masterAudioBtn" class="hanji-panel hover:bg-white/10 active:scale-95 transition-all px-3.5 py-2 rounded-2xl flex items-center gap-2 text-xs sm:text-sm text-stone-200 border border-amber-500/30">
                 <span id="audioIconWrapper" class="text-amber-400">
-                    <!-- 음소거 상태 아이콘 (초기) -->
                     <svg id="iconMuted" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
                     </svg>
-                    <!-- 재생 중 아이콘 -->
                     <svg id="iconPlaying" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
                     </svg>
@@ -186,7 +180,6 @@
                 <span id="masterAudioLabel" class="font-medium">소리 켜기</span>
             </button>
 
-            <!-- 몰입 모드 (UI 숨기기) 버튼 -->
             <button id="hideUiBtn" title="UI 숨기기 (몰입 모드)" class="hanji-panel hover:bg-white/10 active:scale-95 transition-all p-2.5 sm:px-3.5 sm:py-2 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm text-stone-300">
                 <svg class="w-4 h-4 text-stone-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
@@ -196,24 +189,24 @@
         </div>
     </header>
 
-    <!-- 중앙 상단 서정적 안내 문구 / 메시지 토스트 -->
+    <!-- 상단 안내 메시지 토스트 -->
     <div id="zenToast" class="ui-layer fixed top-20 left-1/2 -translate-x-1/2 pointer-events-none transition-opacity duration-1000 opacity-90 text-center px-4 w-full max-w-md">
         <p id="zenQuoteText" class="font-serif-kr text-xs sm:text-sm text-amber-100/75 tracking-widest drop-shadow">
-            화면을 터치하거나 장작을 넣어 치미니아 화로의 불꽃을 피워보세요
+            마당 바닥을 클릭해 강아지를 부르거나 화로를 터치해 불꽃을 피워보세요
         </p>
     </div>
 
-    <!-- 몰입 모드일 때 나타나는 은은한 복귀 힌트 (잠시 후 사라짐) -->
+    <!-- 몰입 모드 복귀 안내 -->
     <div id="immersiveHint" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-700">
         <span class="px-4 py-1.5 rounded-full bg-black/40 text-stone-400 text-xs font-serif-kr tracking-wider backdrop-blur-sm">
             화면을 터치하면 메뉴가 다시 나타납니다
         </span>
     </div>
 
-    <!-- 하단 컨트롤 도크 (장작 넣기, 범종/풍경 울리기, 사운드 믹서, 명상 타이머, 고민 태우기) -->
+    <!-- 하단 컨트롤 도크 -->
     <footer id="bottomDock" class="ui-layer fixed bottom-0 left-0 right-0 p-4 sm:p-6 flex flex-col items-center justify-end gap-3 pointer-events-none">
-        
-        <!-- 팝업 패널 1: 앞마당 환경음 사운드 믹서 -->
+
+        <!-- 사운드 믹서 팝업 -->
         <div id="soundMixerPanel" class="hidden pointer-events-auto hanji-panel w-full max-w-sm rounded-3xl p-5 mb-1 text-sm transition-all">
             <div class="flex items-center justify-between mb-4 border-b border-white/10 pb-2.5">
                 <h3 class="font-serif-kr font-bold text-amber-200/90 flex items-center gap-2">
@@ -223,9 +216,8 @@
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
-            
+
             <div class="space-y-4">
-                <!-- 장작 타는 소리 -->
                 <div>
                     <div class="flex justify-between text-xs text-stone-300 mb-1.5">
                         <span>화로 장작 타닥거림</span>
@@ -234,7 +226,6 @@
                     <input id="volFire" type="range" min="0" max="100" value="80" class="zen-slider">
                 </div>
 
-                <!-- 밤바람 소리 -->
                 <div>
                     <div class="flex justify-between text-xs text-stone-300 mb-1.5">
                         <span>마당을 스치는 밤바람</span>
@@ -243,7 +234,6 @@
                     <input id="volWind" type="range" min="0" max="100" value="35" class="zen-slider">
                 </div>
 
-                <!-- 처마 끝 빗소리 -->
                 <div>
                     <div class="flex justify-between text-xs text-stone-300 mb-1.5">
                         <span>태양광 지붕 처마 끝 이슬비</span>
@@ -252,7 +242,6 @@
                     <input id="volRain" type="range" min="0" max="100" value="20" class="zen-slider">
                 </div>
 
-                <!-- 밤마당 풀벌레 / 귀뚜라미 소리 -->
                 <div class="pt-1 flex items-center justify-between border-t border-white/10">
                     <span class="text-xs text-stone-300">밤마당 풀벌레 · 귀뚜라미 소리</span>
                     <button id="toggleAutoChime" class="px-3 py-1 rounded-full text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 transition">
@@ -262,7 +251,7 @@
             </div>
         </div>
 
-        <!-- 팝업 패널 2: 명상 타이머 설정 -->
+        <!-- 명상 타이머 팝업 -->
         <div id="timerPanel" class="hidden pointer-events-auto hanji-panel w-full max-w-sm rounded-3xl p-5 mb-1 text-sm">
             <div class="flex items-center justify-between mb-3 border-b border-white/10 pb-2.5">
                 <h3 class="font-serif-kr font-bold text-amber-200/90">불멍 명상 타이머</h3>
@@ -281,10 +270,8 @@
             </div>
         </div>
 
-        <!-- 메인 하단 액션 버튼 바 -->
+        <!-- 하단 액션 바 -->
         <nav class="pointer-events-auto hanji-panel px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-3xl flex items-center gap-1.5 sm:gap-3 max-w-full overflow-x-auto">
-            
-            <!-- 1. 장작 넣기 -->
             <button id="addLogBtn" class="group flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl bg-amber-600/25 hover:bg-amber-600/40 active:scale-95 border border-amber-500/40 text-amber-100 transition-all shrink-0">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
@@ -293,7 +280,6 @@
                 <span class="text-[11px] sm:text-xs font-medium">장작 넣기</span>
             </button>
 
-            <!-- 1-2. 강아지 쓰다듬기 -->
             <button id="petDogBtn" class="group flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl bg-orange-500/15 hover:bg-orange-500/30 active:scale-95 border border-orange-400/30 text-orange-100 transition-all shrink-0">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-orange-300 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -301,7 +287,6 @@
                 <span class="text-[11px] sm:text-xs font-medium">강아지 쓰다듬기</span>
             </button>
 
-            <!-- 2. 알전구 켜기/끄기 -->
             <button id="toggleLightsBtn" class="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl bg-amber-500/15 hover:bg-white/10 active:scale-95 text-amber-200 transition-all shrink-0">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
@@ -309,7 +294,6 @@
                 <span id="lightsBtnLabel" class="text-[11px] sm:text-xs">알전구 끄기</span>
             </button>
 
-            <!-- 3. 고민 태우기 (한지 쪽지) -->
             <button id="openWorryModalBtn" class="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl hover:bg-white/10 active:scale-95 text-stone-200 transition-all shrink-0">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-orange-300/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -317,7 +301,6 @@
                 <span class="text-[11px] sm:text-xs">고민 태우기</span>
             </button>
 
-            <!-- 4. 사운드 믹서 열기 -->
             <button id="toggleMixerBtn" class="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl hover:bg-white/10 active:scale-95 text-stone-200 transition-all shrink-0">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-stone-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
@@ -325,18 +308,16 @@
                 <span class="text-[11px] sm:text-xs">소리 조절</span>
             </button>
 
-            <!-- 5. 명상 타이머 열기 -->
             <button id="toggleTimerBtn" class="flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 rounded-2xl hover:bg-white/10 active:scale-95 text-stone-200 transition-all shrink-0">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 text-stone-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span class="text-[11px] sm:text-xs">타이머</span>
             </button>
-
         </nav>
     </footer>
 
-    <!-- 모달: 고민 태우기 (한지 쪽지 작성 및 소각 연출) -->
+    <!-- 고민 태우기 모달 -->
     <div id="worryModal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm transition-opacity">
         <div id="hanjiCard" class="hanji-paper w-full max-w-md rounded-2xl p-6 sm:p-7 relative">
             <div class="flex items-center justify-between mb-4">
@@ -350,7 +331,7 @@
                 화로 화구 속에 넣으면 따뜻한 불꽃과 굴뚝 연기가 되어 밤하늘로 흩어집니다.
             </p>
             <textarea id="worryInput" rows="4" maxlength="200" placeholder="이곳에 마음을 내려놓으세요... (글은 어디에도 저장되지 않습니다)" class="w-full bg-white/50 border border-stone-400/40 rounded-xl p-3.5 text-sm text-stone-800 placeholder-stone-500 font-serif-kr focus:outline-none focus:border-amber-700 resize-none mb-4"></textarea>
-            
+
             <div class="flex justify-end gap-2.5">
                 <button id="cancelWorryBtn" class="px-4 py-2 rounded-xl text-xs sm:text-sm text-stone-600 hover:bg-stone-300/50 transition font-serif-kr">닫기</button>
                 <button id="burnWorryBtn" class="px-5 py-2 rounded-xl text-xs sm:text-sm bg-amber-800 hover:bg-amber-900 text-amber-50 font-serif-kr shadow-md active:scale-95 transition flex items-center gap-1.5">
@@ -360,7 +341,7 @@
         </div>
     </div>
 
-    <!-- 명상 종료 안내 오버레이 (타이머 완료 시) -->
+    <!-- 명상 종료 모달 -->
     <div id="meditationCompleteModal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
         <div class="hanji-panel max-w-sm w-full rounded-3xl p-7 text-center border border-amber-400/30">
             <div class="w-12 h-12 rounded-full bg-amber-500/20 border border-amber-400/40 flex items-center justify-center mx-auto mb-4 text-amber-300">
@@ -380,25 +361,18 @@
 
     <script>
         /**
-         * ============================================================================
          * 1. Web Audio API 실시간 앞마당 밤 사운드스케이프 엔진
-         * 외부 오디오 파일 없이 브라운/핑크 노이즈 필터링 및 FM/가산 합성을 통해
-         * 치미니아 화로 장작 타는 소리, 밤바람, 처마 이슬비, 밤마당 풀벌레 소리를 생성합니다.
-         * ============================================================================
          */
         class YardSoundEngine {
             constructor() {
                 this.ctx = null;
                 this.isPlaying = false;
                 this.masterGain = null;
-
-                // 개별 채널 게인 노드
                 this.fireBaseGain = null;
                 this.crackleGain = null;
                 this.windGain = null;
                 this.rainGain = null;
 
-                // 사용자 볼륨 설정값 (0.0 ~ 1.0)
                 this.volumes = {
                     fire: 0.80,
                     wind: 0.35,
@@ -408,38 +382,37 @@
                 this.autoCricket = true;
                 this.crackleTimer = null;
                 this.cricketTimer = null;
-                this.fireBoost = 0; // 장작 추가 시 일시적 소리 증폭
+                this.fireBoost = 0;
             }
 
-            // 오디오 컨텍스트 초기화 (사용자 첫 상호작용 시 호출)
             init() {
                 if (this.ctx) return;
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                this.ctx = new AudioContext();
+                try {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContext) return;
 
-                this.masterGain = this.ctx.createGain();
-                this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
-                this.masterGain.connect(this.ctx.destination);
+                    this.ctx = new AudioContext();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+                    this.masterGain.connect(this.ctx.destination);
 
-                this._setupFireRumble();
-                this._setupWindSound();
-                this._setupRainStreamSound();
-                this._startCrackleLoop();
-                this._startCricketLoop();
+                    this._setupFireRumble();
+                    this._setupWindSound();
+                    this._setupRainStreamSound();
+                    this._startCrackleLoop();
+                    this._startCricketLoop();
+                } catch (err) {
+                    console.warn('오디오 컨텍스트 초기화 건너뜀:', err);
+                }
             }
 
-            // 긴 노이즈 버퍼 생성 유틸리티
             _createNoiseBuffer(type = 'white', duration = 4) {
                 const sampleRate = this.ctx.sampleRate;
                 const length = sampleRate * duration;
                 const buffer = this.ctx.createBuffer(1, length, sampleRate);
                 const data = buffer.getChannelData(0);
 
-                if (type === 'white') {
-                    for (let i = 0; i < length; i++) {
-                        data[i] = Math.random() * 2 - 1;
-                    }
-                } else if (type === 'brown') {
+                if (type === 'brown') {
                     let lastOut = 0.0;
                     for (let i = 0; i < length; i++) {
                         const white = Math.random() * 2 - 1;
@@ -461,11 +434,14 @@
                         data[i] *= 0.11;
                         b6 = white * 0.115926;
                     }
+                } else {
+                    for (let i = 0; i < length; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
                 }
                 return buffer;
             }
 
-            // 1. 주철 치미니아 화로 내부 공명 및 장작 웅웅거림
             _setupFireRumble() {
                 const brownBuffer = this._createNoiseBuffer('brown', 5);
                 const source = this.ctx.createBufferSource();
@@ -478,7 +454,7 @@
 
                 const peaking = this.ctx.createBiquadFilter();
                 peaking.type = 'peaking';
-                peaking.frequency.value = 105; // 원뿔형 주철 화로의 따뜻한 저음 공명
+                peaking.frequency.value = 105;
                 peaking.Q.value = 1.4;
                 peaking.gain.value = 6.5;
 
@@ -497,7 +473,6 @@
                 source.start();
             }
 
-            // 2. 마당을 스치는 은은한 밤바람 소리
             _setupWindSound() {
                 const pinkBuffer = this._createNoiseBuffer('pink', 6);
                 const source = this.ctx.createBufferSource();
@@ -529,7 +504,6 @@
                 lfo.start();
             }
 
-            // 3. 태양광 지붕 처마 끝 이슬비 소리
             _setupRainStreamSound() {
                 const pinkBuffer = this._createNoiseBuffer('pink', 5);
                 const source = this.ctx.createBufferSource();
@@ -555,7 +529,6 @@
                 source.start();
             }
 
-            // 4. 장작 갈라지며 타닥거리는 소리
             _startCrackleLoop() {
                 const triggerCrackle = () => {
                     if (this.isPlaying && this.ctx && this.volumes.fire > 0.02) {
@@ -604,8 +577,11 @@
             }
 
             triggerWoodBurst() {
-                if (!this.ctx) this.init();
-                if (this.ctx.state === 'suspended') this.ctx.resume();
+                this.init();
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
 
                 this.fireBoost = 1.0;
                 const decayInterval = setInterval(() => {
@@ -620,7 +596,6 @@
                 }
             }
 
-            // 5. 밤마당 풀벌레 / 귀뚜라미 울음소리 합성 루프
             _startCricketLoop() {
                 const scheduleCricket = () => {
                     if (this.isPlaying && this.autoCricket && this.ctx) {
@@ -635,7 +610,7 @@
             playCricketChirp() {
                 if (!this.ctx || !this.isPlaying) return;
                 const now = this.ctx.currentTime;
-                const chirps = 2 + Math.floor(Math.random() * 3); // 2~4번 연속 울음
+                const chirps = 2 + Math.floor(Math.random() * 3);
                 const carrierFreq = 3950 + Math.random() * 350;
 
                 for (let c = 0; c < chirps; c++) {
@@ -658,59 +633,69 @@
                 }
             }
 
-            // 5-2. 강아지를 쓰다듬었을 때 목줄 고리 딸랑임 & 반가운 숨소리 합성
             playDogHappyReaction() {
-                if (!this.ctx) this.init();
-                if (this.ctx.state === 'suspended') this.ctx.resume();
+                this.init();
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
 
                 const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
                 const now = this.ctx.currentTime;
 
-                // 목줄 금속 고리 맑은 딸랑임 (고주파 배음 2회)
-                [2650, 3420].forEach((freq, idx) => {
-                    const start = now + idx * 0.09;
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(freq, start);
-                    osc.frequency.exponentialRampToValueAtTime(freq * 0.96, start + 0.28);
-
-                    gain.gain.setValueAtTime(0.0001, start);
-                    gain.gain.linearRampToValueAtTime(0.045, start + 0.01);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.32);
-
-                    osc.connect(gain);
-                    gain.connect(targetDest);
-                    osc.start(start);
-                    osc.stop(start + 0.35);
-                });
-
-                // 반가운 강아지 콧소리/애교 울음 (부드러운 피치 슬라이드)
                 const voiceOsc = this.ctx.createOscillator();
                 const voiceGain = this.ctx.createGain();
                 voiceOsc.type = 'sine';
-                voiceOsc.frequency.setValueAtTime(420, now + 0.06);
-                voiceOsc.frequency.exponentialRampToValueAtTime(610, now + 0.22);
-                voiceOsc.frequency.exponentialRampToValueAtTime(490, now + 0.38);
+                voiceOsc.frequency.setValueAtTime(420, now + 0.02);
+                voiceOsc.frequency.exponentialRampToValueAtTime(620, now + 0.18);
+                voiceOsc.frequency.exponentialRampToValueAtTime(490, now + 0.35);
 
-                voiceGain.gain.setValueAtTime(0.0001, now + 0.06);
-                voiceGain.gain.linearRampToValueAtTime(0.032, now + 0.14);
-                voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.40);
+                voiceGain.gain.setValueAtTime(0.0001, now + 0.02);
+                voiceGain.gain.linearRampToValueAtTime(0.036, now + 0.10);
+                voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
 
                 voiceOsc.connect(voiceGain);
                 voiceGain.connect(targetDest);
-                voiceOsc.start(now + 0.06);
-                voiceOsc.stop(now + 0.42);
+                voiceOsc.start(now + 0.02);
+                voiceOsc.stop(now + 0.40);
             }
 
-            // 6. 타이머 완료 시 은은한 풍경 종소리
-            playCompletionChime() {
-                if (!this.ctx) this.init();
-                if (this.ctx.state === 'suspended') this.ctx.resume();
+            playPawStep() {
+                this.init();
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
 
                 const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
                 const now = this.ctx.currentTime;
-                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(145 + Math.random() * 25, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.045);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(0.028, now + 0.006);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+
+                osc.connect(gain);
+                gain.connect(targetDest);
+                osc.start(now);
+                osc.stop(now + 0.055);
+            }
+
+            playCompletionChime() {
+                this.init();
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+
+                const targetDest = this.isPlaying ? this.masterGain : this.ctx.destination;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
 
                 notes.forEach((freq, i) => {
                     const start = now + i * 0.45;
@@ -731,22 +716,23 @@
             }
 
             togglePlay() {
-                if (!this.ctx) this.init();
+                this.init();
+                if (!this.ctx) return false;
                 if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
+                    this.ctx.resume().catch(() => {});
                 }
 
                 const now = this.ctx.currentTime;
                 if (!this.isPlaying) {
                     this.isPlaying = true;
                     this.masterGain.gain.cancelScheduledValues(now);
-                    this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-                    this.masterGain.gain.linearRampToValueAtTime(0.85, now + 1.2);
+                    this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
+                    this.masterGain.gain.linearRampToValueAtTime(0.85, now + 1.0);
                 } else {
                     this.isPlaying = false;
                     this.masterGain.gain.cancelScheduledValues(now);
-                    this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-                    this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.6);
+                    this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
+                    this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
                 }
                 return this.isPlaying;
             }
@@ -757,52 +743,60 @@
                 if (!this.ctx) return;
 
                 const now = this.ctx.currentTime;
-                if (channel === 'fire') {
+                if (channel === 'fire' && this.fireBaseGain && this.crackleGain) {
                     this.fireBaseGain.gain.setTargetAtTime(v * 0.55, now, 0.1);
                     this.crackleGain.gain.setTargetAtTime(v * 0.85, now, 0.1);
-                } else if (channel === 'wind') {
+                } else if (channel === 'wind' && this.windGain) {
                     this.windGain.gain.setTargetAtTime(v * 0.45, now, 0.1);
-                } else if (channel === 'rain') {
+                } else if (channel === 'rain' && this.rainGain) {
                     this.rainGain.gain.setTargetAtTime(v * 0.35, now, 0.1);
                 }
             }
         }
 
         /**
-         * ============================================================================
-         * 2. HTML5 Canvas '우리집 앞마당 & 원뿔형 주철 치미니아 화로' 렌더링 엔진
-         * 참조 사진(27343.jpg)의 구도와 디테일을 충실히 재현합니다:
-         * - 상단 태양광 패널(격자 셀) 캐노피 지붕, 철제 트러스 기둥, 줄지어진 알전구 스트링 조명
-         * - 우측 뒤편 벽돌집 외벽, 푸른 실내등이 비치는 창문, 현관문과 계단/난간, 밝은 현관 벽등
-         * - 초록색 나무 피크닉 테이블, 좌측 창고 실루엣, 물기 머금은 콘크리트 앞마당 바닥
-         * - 중앙의 원뿔형 주철 치미니아 화로(3개 다리, 사다리꼴 화구, 오른쪽으로 열린 파란빛 그물망 문짝,
-         *   긴 원통 연통과 굴뚝 연기, 화구 안쪽의 장작/숯불과 불꽃, 화구 밖으로 튀는 불티)
-         * ============================================================================
+         * 2. HTML5 Canvas '우리집 앞마당 & 원뿔형 주철 치미니아 화로 & 목줄 없는 강아지' 렌더링 엔진
          */
         class HomeYardFireRenderer {
             constructor(canvas) {
                 this.canvas = canvas;
                 this.ctx = canvas.getContext('2d');
-                this.width = window.innerWidth;
-                this.height = window.innerHeight;
+                this.width = window.innerWidth || 800;
+                this.height = window.innerHeight || 600;
                 this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-                this.theme = 'yard'; // 'yard' | 'cozy' | 'midnight'
+                this.theme = 'yard';
                 this.stringLightsOn = true;
                 this.fireIntensity = 1.0;
                 this.targetIntensity = 1.0;
 
-                // 파티클 배열
                 this.flames = [];
                 this.embers = [];
                 this.chimneySmokes = [];
                 this.stars = [];
                 this.loveHearts = [];
+                this.moveMarkers = [];
 
-                // 강아지 애니메이션 상태 (27271.jpg & 26967.jpg 기반)
+                // 초기 기준 좌표 설정 (resize에서 화면 크기에 맞춰 재계산)
+                this.chimineaX = this.width * 0.50;
+                this.chimineaBaseY = this.height * 0.83;
+                this.scale = 1.0;
+                this.fireCenterX = this.chimineaX - 2;
+                this.fireCenterY = this.chimineaBaseY - 82;
+                this.chimneyTopX = this.chimineaX + 8;
+                this.chimneyTopY = this.chimineaBaseY - 405;
+
                 this.dog = {
-                    happyTimer: 0,      // 쓰다듬기 반응 지속 시간
-                    lookAtViewer: 0,    // 0: 화로 바라봄, 1: 사용자 쪽으로 고개 돌림
+                    x: null,
+                    y: null,
+                    targetX: null,
+                    targetY: null,
+                    isMoving: false,
+                    walkPhase: 0,
+                    stepSoundAccum: 0,
+                    facingDir: 1,
+                    happyTimer: 0,
+                    lookAtViewer: 0,
                     targetLook: 0,
                     nextLookSwitch: 3.5,
                     earTwitch: 0,
@@ -810,48 +804,64 @@
                 };
 
                 this.time = 0;
-                this.resize();
                 this._initStars();
+                this.resize();
             }
 
             resize() {
-                this.width = window.innerWidth;
-                this.height = window.innerHeight;
+                const prevW = this.width || window.innerWidth || 800;
+                const prevH = this.height || window.innerHeight || 600;
+
+                this.width = Math.max(320, window.innerWidth || 800);
+                this.height = Math.max(400, window.innerHeight || 600);
                 this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-                this.canvas.width = this.width * this.dpr;
-                this.canvas.height = this.height * this.dpr;
+                this.canvas.width = Math.floor(this.width * this.dpr);
+                this.canvas.height = Math.floor(this.height * this.dpr);
                 this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-                // 화면 크기에 맞춰 치미니아 화로 기준 좌표 및 스케일 산출
                 this.chimineaX = this.width * 0.50;
                 this.chimineaBaseY = this.height * 0.83;
-                this.scale = Math.min(this.width / 460, this.height / 760);
-                this.scale = Math.max(0.62, Math.min(1.38, this.scale));
+                const rawScale = Math.min(this.width / 460, this.height / 760);
+                this.scale = Math.max(0.62, Math.min(1.38, rawScale || 1));
 
-                // 화구(불꽃이 타오르는 중심) 좌표
                 this.fireCenterX = this.chimineaX - 2 * this.scale;
                 this.fireCenterY = this.chimineaBaseY - 82 * this.scale;
 
-                // 연통 꼭대기 좌표 (굴뚝 연기 시작점)
                 this.chimneyTopX = this.chimineaX + 8 * this.scale;
                 this.chimneyTopY = this.chimineaBaseY - 405 * this.scale;
+
+                if (this.dog.x === null || this.dog.y === null) {
+                    const initPos = this._clampYardPosition(
+                        this.chimineaX - 132 * this.scale,
+                        this.chimineaBaseY + 26 * this.scale
+                    );
+                    this.dog.x = initPos.x;
+                    this.dog.y = initPos.y;
+                    this.dog.targetX = this.dog.x;
+                    this.dog.targetY = this.dog.y;
+                } else {
+                    const rx = this.dog.x / prevW;
+                    const ry = this.dog.y / prevH;
+                    const clamped = this._clampYardPosition(rx * this.width, ry * this.height);
+                    this.dog.x = clamped.x;
+                    this.dog.y = clamped.y;
+                    if (!this.dog.isMoving) {
+                        this.dog.targetX = this.dog.x;
+                        this.dog.targetY = this.dog.y;
+                    }
+                }
             }
 
             setTheme(themeName) {
                 this.theme = themeName;
-                if (themeName === 'midnight') {
-                    this.stringLightsOn = false;
-                } else {
-                    this.stringLightsOn = true;
-                }
+                this.stringLightsOn = themeName !== 'midnight';
             }
 
             setStringLights(isOn) {
                 this.stringLightsOn = isOn;
             }
 
-            // 장작 투입 시 화구 내부 불꽃과 불티 증폭
             stokeFire(extraEmbers = 35) {
                 this.targetIntensity = 1.65;
                 setTimeout(() => {
@@ -863,7 +873,6 @@
                 }
             }
 
-            // 강아지 쓰다듬기 인터랙션
             petDog() {
                 this.dog.happyTimer = 3.2;
                 this.dog.targetLook = 1.0;
@@ -891,11 +900,79 @@
                 return (dx * dx + dy * dy) <= (hb.r * hb.r);
             }
 
+            isPointOnChiminea(px, py) {
+                const cx = this.chimineaX;
+                const by = this.chimineaBaseY;
+                const s = this.scale;
+                return (
+                    px >= cx - 105 * s &&
+                    px <= cx + 135 * s &&
+                    py >= by - 415 * s &&
+                    py <= by + 24 * s
+                );
+            }
+
+            isPointOnYardFloor(px, py) {
+                const horizonY = this.height * 0.46;
+                const bottomLimit = this.height - 24;
+                return py >= horizonY && py <= bottomLimit;
+            }
+
+            _clampYardPosition(px, py) {
+                const s = this.scale;
+                const minX = 36 * s;
+                const maxX = this.width - 36 * s;
+                const minY = this.height * 0.49;
+                const maxY = Math.min(this.height - 32, this.chimineaBaseY + 68 * s);
+
+                let tx = Math.max(minX, Math.min(maxX, px));
+                let ty = Math.max(minY, Math.min(maxY, py));
+
+                const cx = this.chimineaX;
+                const cy = this.chimineaBaseY - 4 * s;
+                const rx = 108 * s;
+                const ry = 36 * s;
+                const normDx = (tx - cx) / rx;
+                const normDy = (ty - cy) / ry;
+                const distSq = normDx * normDx + normDy * normDy;
+
+                if (distSq < 1.0) {
+                    const angle = Math.atan2(normDy || 0.2, normDx || -1);
+                    tx = Math.max(minX, Math.min(maxX, cx + Math.cos(angle) * rx * 1.08));
+                    ty = Math.max(minY, Math.min(maxY, cy + Math.sin(angle) * ry * 1.08));
+                }
+
+                return { x: tx, y: ty };
+            }
+
+            moveDogTo(px, py) {
+                const dest = this._clampYardPosition(px, py);
+                this.dog.targetX = dest.x;
+                this.dog.targetY = dest.y;
+
+                const dx = dest.x - this.dog.x;
+                const dy = dest.y - this.dog.y;
+                if (Math.hypot(dx, dy) > 8) {
+                    this.dog.isMoving = true;
+                    this.dog.targetLook = 0;
+                    if (Math.abs(dx) > 4) {
+                        this.dog.facingDir = dx > 0 ? 1 : -1;
+                    }
+                }
+
+                this.moveMarkers.push({
+                    x: dest.x,
+                    y: dest.y,
+                    life: 1.0,
+                    decay: 0.018
+                });
+            }
+
             _initStars() {
                 this.stars = [];
                 for (let i = 0; i < 45; i++) {
                     this.stars.push({
-                        x: Math.random() * 0.45, // 좌측 열린 밤하늘 영역에 주로 분포
+                        x: Math.random() * 0.45,
                         y: Math.random() * 0.35,
                         size: 0.6 + Math.random() * 1.3,
                         phase: Math.random() * Math.PI * 2
@@ -924,7 +1001,6 @@
 
             _spawnEmber(isBurst = false) {
                 const s = this.scale;
-                // 화구 안에서 피어오르거나 문 밖으로 살짝 튀는 불티
                 this.embers.push({
                     x: this.fireCenterX + (Math.random() - 0.4) * 32 * s,
                     y: this.fireCenterY - Math.random() * 18 * s,
@@ -943,7 +1019,7 @@
                 this.chimneySmokes.push({
                     x: this.chimneyTopX + (Math.random() - 0.5) * 16 * s,
                     y: this.chimneyTopY - 4 * s,
-                    vx: -0.35 - Math.random() * 0.35, // 좌측 밤하늘 쪽으로 은은히 흐르는 연기
+                    vx: -0.35 - Math.random() * 0.35,
                     vy: -(0.65 + Math.random() * 0.65) * s,
                     radius: (14 + Math.random() * 14) * s,
                     life: 1.0,
@@ -1003,21 +1079,56 @@
                     }
                 }
 
-                // 강아지 자연스러운 시선 전환 및 반응 상태 업데이트
-                if (this.dog.happyTimer > 0) {
-                    this.dog.happyTimer = Math.max(0, this.dog.happyTimer - 0.016);
-                } else if (this.time >= this.dog.nextLookSwitch) {
-                    this.dog.targetLook = this.dog.targetLook > 0.5 ? 0.0 : 1.0;
-                    this.dog.nextLookSwitch = this.time + (this.dog.targetLook > 0.5 ? (2.5 + Math.random() * 2.0) : (4.5 + Math.random() * 4.5));
+                for (let i = this.moveMarkers.length - 1; i >= 0; i--) {
+                    const mk = this.moveMarkers[i];
+                    mk.life -= mk.decay;
+                    if (mk.life <= 0) {
+                        this.moveMarkers.splice(i, 1);
+                    }
                 }
-                this.dog.lookAtViewer += (this.dog.targetLook - this.dog.lookAtViewer) * 0.06;
+
+                let justStepped = false;
+                if (this.dog.isMoving) {
+                    const dx = this.dog.targetX - this.dog.x;
+                    const dy = this.dog.targetY - this.dog.y;
+                    const dist = Math.hypot(dx, dy);
+                    const speed = 2.55 * this.scale;
+
+                    if (dist <= speed) {
+                        this.dog.x = this.dog.targetX;
+                        this.dog.y = this.dog.targetY;
+                        this.dog.isMoving = false;
+                        this.dog.facingDir = (this.chimineaX >= this.dog.x) ? 1 : -1;
+                        this.dog.targetLook = 0.0;
+                        this.dog.nextLookSwitch = this.time + 2.8 + Math.random() * 2.5;
+                    } else {
+                        this.dog.x += (dx / dist) * speed;
+                        this.dog.y += (dy / dist) * speed;
+                        this.dog.walkPhase += 0.26;
+                        this.dog.stepSoundAccum += 0.26;
+                        if (this.dog.stepSoundAccum >= Math.PI) {
+                            this.dog.stepSoundAccum -= Math.PI;
+                            justStepped = true;
+                        }
+                        if (Math.abs(dx) > 2) {
+                            this.dog.facingDir = dx > 0 ? 1 : -1;
+                        }
+                    }
+                } else {
+                    if (this.dog.happyTimer > 0) {
+                        this.dog.happyTimer = Math.max(0, this.dog.happyTimer - 0.016);
+                    } else if (this.time >= this.dog.nextLookSwitch) {
+                        this.dog.targetLook = this.dog.targetLook > 0.5 ? 0.0 : 1.0;
+                        this.dog.nextLookSwitch = this.time + (this.dog.targetLook > 0.5 ? (2.5 + Math.random() * 2.0) : (4.5 + Math.random() * 4.5));
+                    }
+                }
+                this.dog.lookAtViewer += (this.dog.targetLook - this.dog.lookAtViewer) * 0.07;
 
                 if (Math.random() < 0.008) {
                     this.dog.earTwitch = 1.0;
                 }
                 this.dog.earTwitch *= 0.88;
 
-                // 쓰다듬기 하트 파티클 업데이트
                 for (let i = this.loveHearts.length - 1; i >= 0; i--) {
                     const ht = this.loveHearts[i];
                     ht.phase += 0.08;
@@ -1028,6 +1139,8 @@
                         this.loveHearts.splice(i, 1);
                     }
                 }
+
+                return justStepped;
             }
 
             draw() {
@@ -1035,14 +1148,12 @@
                 const w = this.width;
                 const h = this.height;
 
-                // 1. 밤하늘 및 원경 어둠
                 const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.6);
                 skyGrad.addColorStop(0, '#05070b');
                 skyGrad.addColorStop(1, '#0e1116');
                 ctx.fillStyle = skyGrad;
                 ctx.fillRect(0, 0, w, h);
 
-                // 좌측 열린 밤하늘 별빛
                 for (const st of this.stars) {
                     const alpha = 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(this.time * 2 + st.phase));
                     ctx.fillStyle = `rgba(230, 238, 255, ${alpha})`;
@@ -1051,51 +1162,37 @@
                     ctx.fill();
                 }
 
-                // 2. 좌측 마당 안쪽 창고 & 담장 실루엣 (27343.jpg 좌측 배경)
                 this._drawLeftShedAndFences(ctx, w, h);
-
-                // 3. 우측 뒤편 붉은 벽돌집, 현관 계단/난간, 푸른빛 창문, 현관 벽등
                 this._drawBrickHouse(ctx, w, h);
-
-                // 4. 초록색 나무 피크닉 테이블 (벽돌집 앞 우측)
                 this._drawPicnicTable(ctx, w, h);
-
-                // 5. 비 갠 뒤 젖은 콘크리트 앞마당 바닥 및 반사광
                 this._drawWetConcreteYard(ctx, w, h);
-
-                // 6. 상단 태양광 패널 캐노피 지붕, 철제 H빔 기둥, 줄지어진 알전구 조명
+                this._drawMoveMarkers(ctx);
                 this._drawSolarCanopyAndLights(ctx, w, h);
-
-                // 7. 연통 위에서 피어오르는 연기
                 this._drawChimneySmokes(ctx);
 
-                // 8. 정중앙 원뿔형 주철 치미니아(Chiminea) 화로 + 열린 파란 그물망 문 + 내부 불꽃/숯불
-                this._drawChimineaWithFire(ctx);
+                const dogIsBehindChiminea = this.dog.y < this.chimineaBaseY + 4 * this.scale;
+                if (dogIsBehindChiminea) {
+                    this._drawYardDog(ctx);
+                    this._drawChimineaWithFire(ctx);
+                } else {
+                    this._drawChimineaWithFire(ctx);
+                    this._drawYardDog(ctx);
+                }
 
-                // 8-2. 화로 왼편 앞쪽에 앉아 함께 불멍하는 우리집 강아지 (27271.jpg & 26967.jpg)
-                this._drawYardDog(ctx);
-
-                // 9. 화구 주변으로 살짝 튀어 나오는 불티
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
                 this._drawEmbers(ctx);
                 ctx.restore();
 
-                // 9-2. 강아지 쓰다듬기 하트 파티클
                 this._drawLoveHearts(ctx);
-
-                // 10. 우측 전경 기둥 프레이밍 (27343.jpg 우측 끝 나무/철제 기둥 디테일)
                 this._drawForegroundFrame(ctx, w, h);
             }
 
-            // 좌측 창고 벽면 및 마당 안쪽 물건 실루엣
             _drawLeftShedAndFences(ctx, w, h) {
                 const horizonY = h * 0.46;
-                // 어두운 시멘트/회벽 창고 건물
                 ctx.fillStyle = '#181915';
                 ctx.fillRect(w * 0.04, h * 0.29, w * 0.30, horizonY - h * 0.29);
 
-                // 지붕 처마 그림자
                 ctx.fillStyle = '#0c0d0b';
                 ctx.beginPath();
                 ctx.moveTo(w * 0.02, h * 0.29);
@@ -1105,18 +1202,15 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 창고 앞 항아리/통 실루엣
                 ctx.fillStyle = '#111210';
                 ctx.fillRect(w * 0.14, horizonY - 18, 16, 18);
                 ctx.fillRect(w * 0.26, horizonY - 16, 22, 16);
-                // 가스통 실루엣
                 ctx.fillStyle = '#25292c';
                 ctx.beginPath();
                 ctx.roundRect(w * 0.31, horizonY - 24, 12, 24, 5);
                 ctx.fill();
             }
 
-            // 우측 뒤편 붉은 벽돌집, 푸른빛 창문, 현관 계단, 스테인리스 난간, 밝은 현관등
             _drawBrickHouse(ctx, w, h) {
                 const houseLeft = w * 0.41;
                 const houseTop = h * 0.24;
@@ -1124,7 +1218,6 @@
                 const houseW = w - houseLeft;
                 const houseH = houseBottom - houseTop;
 
-                // 벽돌 벽면 기본 색상 (따뜻한 조명과 불빛을 머금은 황토/적벽돌 톤)
                 const wallGrad = ctx.createLinearGradient(houseLeft, houseTop, w, houseBottom);
                 wallGrad.addColorStop(0, '#4e3726');
                 wallGrad.addColorStop(0.5, '#3b291c');
@@ -1132,7 +1225,6 @@
                 ctx.fillStyle = wallGrad;
                 ctx.fillRect(houseLeft, houseTop, houseW, houseH);
 
-                // 미세한 벽돌 줄눈 패턴
                 ctx.strokeStyle = 'rgba(15, 10, 8, 0.32)';
                 ctx.lineWidth = 1;
                 const rowH = 7;
@@ -1143,20 +1235,17 @@
                     ctx.stroke();
                 }
 
-                // 현관문 (우측 중앙 쯤)
                 const doorX = w * 0.59;
                 const doorY = h * 0.27;
                 const doorW = w * 0.055;
                 const doorH = houseBottom - doorY - 24;
                 ctx.fillStyle = '#cbd5e1';
                 ctx.fillRect(doorX, doorY, doorW, doorH);
-                // 현관문 가로 창살 디테일
                 ctx.fillStyle = '#334155';
                 for (let i = 1; i <= 5; i++) {
                     ctx.fillRect(doorX + 4, doorY + (doorH / 6) * i, doorW - 8, 4);
                 }
 
-                // 현관 계단 & 스테인리스 난간 (27343.jpg 중앙 뒤편)
                 const stairX = w * 0.40;
                 const stairW = w * 0.25;
                 for (let s = 0; s < 4; s++) {
@@ -1164,7 +1253,6 @@
                     ctx.fillStyle = s % 2 === 0 ? '#5c4636' : '#3d2d22';
                     ctx.fillRect(stairX - s * 3, sy, stairW + s * 3, 6.5);
                 }
-                // 스테인리스 난간 파이프
                 ctx.strokeStyle = '#94a3b8';
                 ctx.lineWidth = 2;
                 ctx.beginPath();
@@ -1175,7 +1263,6 @@
                 ctx.lineTo(stairX + 4, houseBottom - 18);
                 ctx.stroke();
 
-                // 우측 방 창문 (사진 속 신비로운 푸른빛 실내등이 비치는 창문)
                 const winX = w * 0.74;
                 const winY = h * 0.29;
                 const winW = w * 0.16;
@@ -1188,7 +1275,6 @@
                 ctx.fillStyle = winGrad;
                 ctx.fillRect(winX, winY, winW, winH);
 
-                // 창틀 프레임
                 ctx.strokeStyle = '#1e293b';
                 ctx.lineWidth = 3;
                 ctx.strokeRect(winX, winY, winW, winH);
@@ -1197,7 +1283,6 @@
                 ctx.lineTo(winX + winW * 0.55, winY + winH);
                 ctx.stroke();
 
-                // 현관 위쪽 밝은 백색/청백색 벽등 (27343.jpg 중앙 상단 밝은 포인트 조명)
                 const porchLightX = w * 0.445;
                 const porchLightY = h * 0.255;
                 const porchGlow = ctx.createRadialGradient(porchLightX, porchLightY, 1, porchLightX, porchLightY, 55);
@@ -1215,13 +1300,11 @@
                 ctx.fill();
             }
 
-            // 우측 초록색 나무 피크닉 테이블 (27343.jpg 화로 오른쪽 뒤편)
             _drawPicnicTable(ctx, w, h) {
                 const tx = w * 0.63;
                 const ty = h * 0.46;
                 const tw = w * 0.26;
 
-                // 테이블 상판 (짙은 초록색 페인트 나무판자)
                 ctx.fillStyle = '#1b3b2b';
                 ctx.beginPath();
                 ctx.moveTo(tx + 12, ty);
@@ -1231,7 +1314,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 상판 판자 결 하이라이트
                 ctx.strokeStyle = 'rgba(110, 180, 140, 0.16)';
                 ctx.lineWidth = 1;
                 for (let i = 1; i <= 3; i++) {
@@ -1242,16 +1324,13 @@
                     ctx.stroke();
                 }
 
-                // X자 형태 초록색 다리 & 벤치
                 ctx.fillStyle = '#12291e';
                 ctx.fillRect(tx + 8, ty + 24, 14, 34);
                 ctx.fillRect(tx + tw - 35, ty + 24, 14, 34);
-                // 앞쪽 벤치
                 ctx.fillStyle = '#183526';
                 ctx.fillRect(tx - 16, ty + 32, tw * 0.85, 8);
             }
 
-            // 비 갠 뒤 젖어 은은하게 빛을 반사하는 콘크리트 앞마당 바닥
             _drawWetConcreteYard(ctx, w, h) {
                 const groundY = h * 0.46;
 
@@ -1262,7 +1341,6 @@
                 ctx.fillStyle = concreteGrad;
                 ctx.fillRect(0, groundY, w, h - groundY);
 
-                // 콘크리트 바닥 줄눈 (대각선 원근감)
                 ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
                 ctx.lineWidth = 1.5;
                 ctx.beginPath();
@@ -1274,7 +1352,6 @@
                 ctx.lineTo(w, h * 0.60);
                 ctx.stroke();
 
-                // 알전구 켜졌을 때 젖은 콘크리트 바닥에 비치는 따뜻한 수면 반사광
                 if (this.stringLightsOn) {
                     const ambientLight = ctx.createRadialGradient(w * 0.42, h * 0.56, 10, w * 0.42, h * 0.56, w * 0.45);
                     ambientLight.addColorStop(0, 'rgba(255, 220, 165, 0.11)');
@@ -1283,7 +1360,6 @@
                     ctx.fillRect(0, groundY, w, h - groundY);
                 }
 
-                // 치미니아 화로 앞 콘크리트 바닥에 일렁이는 붉은/주황 불빛 반사 (27343.jpg 하단 핵심 디테일)
                 const flicker = 0.92 + 0.08 * Math.sin(this.time * 12) * Math.cos(this.time * 7);
                 const floorGlowX = this.chimineaX - 4 * this.scale;
                 const floorGlowY = this.chimineaBaseY + 38 * this.scale;
@@ -1301,7 +1377,6 @@
                 ctx.ellipse(floorGlowX, floorGlowY, 140 * this.scale, 65 * this.scale, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 젖은 자갈/콘크리트 입자 반짝임 (화로 앞쪽)
                 ctx.fillStyle = `rgba(255, 175, 85, ${0.35 * flicker})`;
                 for (let i = 0; i < 18; i++) {
                     const gx = floorGlowX + Math.sin(i * 19.3) * 65 * this.scale;
@@ -1310,18 +1385,14 @@
                 }
             }
 
-            // 상단 태양광 패널 캐노피 지붕, 철제 H빔 기둥, 알전구 스트링 조명 (27343.jpg 상단 구조)
             _drawSolarCanopyAndLights(ctx, w, h) {
-                // 1. 왼쪽 수직 철제 기둥 (지붕을 받치는 기둥)
                 const postX = w * 0.345;
                 const postBottomY = h * 0.455;
                 ctx.fillStyle = '#1b1d21';
                 ctx.fillRect(postX - 5, h * 0.06, 10, postBottomY - h * 0.06);
-                // 기둥 하단 베이스 플레이트
                 ctx.fillStyle = '#111316';
                 ctx.fillRect(postX - 11, postBottomY - 4, 22, 6);
 
-                // 가로 철제 빔
                 ctx.strokeStyle = '#22252a';
                 ctx.lineWidth = 7;
                 ctx.beginPath();
@@ -1329,7 +1400,6 @@
                 ctx.lineTo(postX, h * 0.10);
                 ctx.stroke();
 
-                // 2. 우상단 대각선 태양광 패널 캐노피 지붕
                 ctx.save();
                 ctx.beginPath();
                 ctx.moveTo(w * 0.21, 0);
@@ -1345,12 +1415,10 @@
                 ctx.fillStyle = panelBg;
                 ctx.fill();
 
-                // 태양광 셀 격자 무늬 클리핑 후 드로잉
                 ctx.clip();
                 ctx.strokeStyle = 'rgba(180, 200, 225, 0.22)';
                 ctx.lineWidth = 1.5;
 
-                // 대각선 프레임 라인
                 for (let i = 0; i < 14; i++) {
                     const startX = w * 0.22 + i * (w * 0.065);
                     ctx.beginPath();
@@ -1358,7 +1426,6 @@
                     ctx.lineTo(startX + w * 0.14, h * 0.25);
                     ctx.stroke();
                 }
-                // 가로 셀 분할선
                 for (let j = 1; j <= 6; j++) {
                     const y = j * (h * 0.036);
                     ctx.beginPath();
@@ -1368,7 +1435,6 @@
                 }
                 ctx.restore();
 
-                // 캐노피 하단 메인 철제 서까래 빔
                 ctx.strokeStyle = '#17191d';
                 ctx.lineWidth = 8;
                 ctx.beginPath();
@@ -1377,7 +1443,6 @@
                 ctx.lineTo(w * 0.90, h * 0.23);
                 ctx.stroke();
 
-                // 3. 처마 라인을 따라 줄지어 매달린 알전구 스트링 조명
                 const bulbPositions = [
                     { x: w * 0.235, y: h * 0.025 },
                     { x: w * 0.285, y: h * 0.055 },
@@ -1390,7 +1455,6 @@
                     { x: w * 0.840, y: h * 0.232 }
                 ];
 
-                // 전선 라인
                 ctx.strokeStyle = '#0f1012';
                 ctx.lineWidth = 1.5;
                 ctx.beginPath();
@@ -1400,9 +1464,7 @@
                 });
                 ctx.stroke();
 
-                // 알전구 발광 효과
                 bulbPositions.forEach((p, idx) => {
-                    // 전구 소켓
                     ctx.fillStyle = '#111215';
                     ctx.fillRect(p.x - 2, p.y - 6, 4, 5);
 
@@ -1411,7 +1473,6 @@
                         const bx = p.x + subtleSway;
                         const by = p.y + 2;
 
-                        // 따뜻한 전구 빛무리 (Halo)
                         const glow = ctx.createRadialGradient(bx, by, 1, bx, by, 26);
                         glow.addColorStop(0, 'rgba(255, 245, 210, 0.95)');
                         glow.addColorStop(0.25, 'rgba(255, 205, 120, 0.45)');
@@ -1421,13 +1482,11 @@
                         ctx.arc(bx, by, 26, 0, Math.PI * 2);
                         ctx.fill();
 
-                        // 알전구 유리구슬 본체
                         ctx.fillStyle = '#fffbeb';
                         ctx.beginPath();
                         ctx.arc(bx, by, 3.8, 0, Math.PI * 2);
                         ctx.fill();
                     } else {
-                        // 꺼져 있을 때 어두운 유리 전구
                         ctx.fillStyle = 'rgba(180, 190, 200, 0.22)';
                         ctx.beginPath();
                         ctx.arc(p.x, p.y + 2, 3.5, 0, Math.PI * 2);
@@ -1448,23 +1507,17 @@
                 }
             }
 
-            /**
-             * 핵심 오브젝트: 27343.jpg 정중앙의 원뿔형 주철 치미니아(Chiminea) 화로
-             */
             _drawChimineaWithFire(ctx) {
                 const cx = this.chimineaX;
                 const by = this.chimineaBaseY;
                 const s = this.scale;
 
-                // 화로 바닥 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
                 ctx.beginPath();
                 ctx.ellipse(cx + 4 * s, by + 6 * s, 96 * s, 24 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 1. 아래쪽 3개의 주철 다리 (Legs)
                 ctx.fillStyle = '#141518';
-                // 왼쪽 다리
                 ctx.beginPath();
                 ctx.moveTo(cx - 72 * s, by - 14 * s);
                 ctx.lineTo(cx - 82 * s, by + 22 * s);
@@ -1473,7 +1526,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 오른쪽 다리
                 ctx.beginPath();
                 ctx.moveTo(cx + 72 * s, by - 14 * s);
                 ctx.lineTo(cx + 82 * s, by + 20 * s);
@@ -1482,40 +1534,29 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 뒤쪽 중앙 다리
                 ctx.fillStyle = '#0d0e10';
                 ctx.fillRect(cx - 6 * s, by - 8 * s, 14 * s, 22 * s);
 
-                // 2. 오른쪽으로 활짝 열려 있는 철제 그물망 문짝 (27343.jpg의 파란색 톤 에나멜 격자 문)
                 this._drawChimineaMeshDoor(ctx, cx, by, s);
 
-                // 3. 원뿔형 주철 몸통 + 위쪽 긴 원통형 연통(굴뚝)
                 const bodyGrad = ctx.createLinearGradient(cx - 95 * s, by, cx + 95 * s, by);
                 bodyGrad.addColorStop(0, '#16181d');
-                bodyGrad.addColorStop(0.28, '#2b2f38'); // 좌측/현관등 반사광 하이라이트
+                bodyGrad.addColorStop(0.28, '#2b2f38');
                 bodyGrad.addColorStop(0.65, '#1b1d23');
                 bodyGrad.addColorStop(1, '#101114');
 
                 ctx.fillStyle = bodyGrad;
                 ctx.beginPath();
-                // 하단 받침 테두리 좌측
                 ctx.moveTo(cx - 92 * s, by - 14 * s);
-                // 원뿔형 몸통 좌측 경사면 -> 목 부분
                 ctx.lineTo(cx - 26 * s, by - 235 * s);
-                // 상단 원통형 연통 좌측
                 ctx.lineTo(cx - 21 * s, by - 405 * s);
-                // 연통 꼭대기 타원형 입구
                 ctx.quadraticCurveTo(cx + 4 * s, by - 411 * s, cx + 29 * s, by - 405 * s);
-                // 상단 원통형 연통 우측
                 ctx.lineTo(cx + 34 * s, by - 235 * s);
-                // 원뿔형 몸통 우측 경사면
                 ctx.lineTo(cx + 94 * s, by - 14 * s);
-                // 하단 둥근 림(Rim) 곡선
                 ctx.quadraticCurveTo(cx + 2 * s, by + 4 * s, cx - 92 * s, by - 14 * s);
                 ctx.closePath();
                 ctx.fill();
 
-                // 하단 굵은 주철 테두리 림(Rim) 강조
                 ctx.strokeStyle = '#323640';
                 ctx.lineWidth = 3.5 * s;
                 ctx.beginPath();
@@ -1523,7 +1564,6 @@
                 ctx.quadraticCurveTo(cx + 2 * s, by + 4 * s, cx + 94 * s, by - 14 * s);
                 ctx.stroke();
 
-                // 연통 중간 연결 밴드 이음새 (27343.jpg 연통 중간의 어두운 띠 디테일)
                 ctx.fillStyle = 'rgba(10, 11, 14, 0.55)';
                 ctx.beginPath();
                 ctx.moveTo(cx - 24 * s, by - 315 * s);
@@ -1533,24 +1573,19 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 4. 정면 사다리꼴 화구 (Firebox Opening) 클리핑 영역 설정 및 내부 불꽃 렌더링
                 ctx.save();
                 ctx.beginPath();
-                ctx.moveTo(cx - 56 * s, by - 26 * s);   // 좌하단
-                ctx.lineTo(cx - 32 * s, by - 134 * s);  // 좌상단
-                ctx.quadraticCurveTo(cx - 2 * s, by - 139 * s, cx + 28 * s, by - 134 * s); // 상단 아치
-                ctx.lineTo(cx + 52 * s, by - 26 * s);   // 우하단
-                ctx.quadraticCurveTo(cx - 2 * s, by - 16 * s, cx - 56 * s, by - 26 * s); // 하단 곡선
+                ctx.moveTo(cx - 56 * s, by - 26 * s);
+                ctx.lineTo(cx - 32 * s, by - 134 * s);
+                ctx.quadraticCurveTo(cx - 2 * s, by - 139 * s, cx + 28 * s, by - 134 * s);
+                ctx.lineTo(cx + 52 * s, by - 26 * s);
+                ctx.quadraticCurveTo(cx - 2 * s, by - 16 * s, cx - 56 * s, by - 26 * s);
                 ctx.closePath();
 
-                // 화구 내부 어두운 내벽 채우기
                 ctx.fillStyle = '#180904';
                 ctx.fill();
-
-                // 화구 안쪽으로 클리핑하여 장작과 불꽃이 화로 밖을 벗어나지 않게 처리
                 ctx.clip();
 
-                // 화구 내부 붉은 복사열 글로우
                 const innerGlow = ctx.createRadialGradient(
                     this.fireCenterX, this.fireCenterY + 10 * s, 5 * s,
                     this.fireCenterX, this.fireCenterY - 15 * s, 75 * s
@@ -1561,15 +1596,12 @@
                 ctx.fillStyle = innerGlow;
                 ctx.fillRect(cx - 70 * s, by - 150 * s, 140 * s, 140 * s);
 
-                // 화구 내부에서 붉게 달아오른 장작더미
                 this._drawLogsInsideFirebox(ctx, cx - 2 * s, by - 36 * s, s);
 
-                // 일렁이는 불꽃 파티클 (Additive Blending)
                 ctx.globalCompositeOperation = 'lighter';
                 this._drawFlames(ctx);
                 ctx.restore();
 
-                // 화구 테두리 주철 두께감(Bevel) 및 불빛 반사 하이라이트
                 ctx.strokeStyle = 'rgba(255, 145, 55, 0.45)';
                 ctx.lineWidth = 2.2 * s;
                 ctx.beginPath();
@@ -1581,7 +1613,6 @@
                 ctx.stroke();
             }
 
-            // 오른쪽으로 열려 있는 사각형 철제 그물망 문짝 (27343.jpg 디테일)
             _drawChimineaMeshDoor(ctx, cx, by, s) {
                 const hingeX = cx + 52 * s;
                 const hingeTopY = by - 126 * s;
@@ -1599,16 +1630,13 @@
                 ctx.lineTo(hingeX, hingeBotY);
                 ctx.closePath();
 
-                // 반투명 푸른빛 철제 메쉬 배경 (사진 속 창문/하늘빛이 비치는 청회색 철망 느낌)
                 ctx.fillStyle = 'rgba(42, 68, 98, 0.55)';
                 ctx.fill();
 
-                // 문짝 테두리 프레임
                 ctx.strokeStyle = '#181c22';
                 ctx.lineWidth = 4 * s;
                 ctx.stroke();
 
-                // 내부 원형/곡선 장식 패턴 & 메쉬 격자 클리핑
                 ctx.clip();
                 ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
                 ctx.lineWidth = 2.5 * s;
@@ -1616,7 +1644,6 @@
                 ctx.arc(hingeX + 38 * s, (hingeTopY + hingeBotY) * 0.5, 24 * s, 0, Math.PI * 2);
                 ctx.stroke();
 
-                // 촘촘한 철망(Mesh) 격자선
                 ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
                 ctx.lineWidth = 0.8;
                 const step = 5 * s;
@@ -1635,7 +1662,6 @@
                 ctx.restore();
             }
 
-            // 화구 내부에 쌓인 장작과 붉게 익은 숯 표현
             _drawLogsInsideFirebox(ctx, fx, fy, s) {
                 const logs = [
                     { angle: -0.45, ox: -16, oy: -4, len: 56, thick: 12 },
@@ -1652,13 +1678,11 @@
                     const lw = l.len * s;
                     const lh = l.thick * s;
 
-                    // 탄 나무 몸통
                     ctx.fillStyle = '#240c05';
                     ctx.beginPath();
                     ctx.roundRect(-lw / 2, -lh / 2, lw, lh, 3 * s);
                     ctx.fill();
 
-                    // 붉고 하얗게 달아오른 숯 결
                     const pulse = 0.7 + 0.3 * Math.sin(this.time * 6 + l.angle * 4);
                     ctx.strokeStyle = `rgba(255, 190, 90, ${0.85 * pulse})`;
                     ctx.lineWidth = 2 * s;
@@ -1706,295 +1730,390 @@
                 }
             }
 
-            /**
-             * 우리집 반려견 렌더링 (27271.jpg 화로 왼쪽에 앉아 불멍하는 모습 + 26967.jpg 생김새)
-             * - 황갈색/적갈색 털, 하얀 가슴과 하얀 앞발, 붉은색에 남색 줄무늬 목줄 & 좌측 기둥으로 이어진 얇은 흰 줄
-             * - 오른쪽 귀는 쫑긋 서고 왼쪽 귀 끝은 살짝 접힌 귀여운 비대칭 귀, 눈썹 위 하얀 점과 하얀 주둥이
-             */
-            _drawYardDog(ctx) {
+            _drawMoveMarkers(ctx) {
                 const s = this.scale;
-                const w = this.width;
-                const h = this.height;
+                for (const mk of this.moveMarkers) {
+                    const progress = 1 - mk.life;
+                    const rx = (12 + progress * 24) * s;
+                    const ry = (5 + progress * 10) * s;
 
-                // 27271.jpg 구도: 화로 왼편 앞쪽 콘크리트 바닥에 자리 잡음
-                const dogX = Math.max(58 * s, this.chimineaX - 132 * s);
-                const dogY = this.chimineaBaseY + 26 * s;
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(255, 200, 125, ${mk.life * 0.65})`;
+                    ctx.lineWidth = 1.6 * s;
+                    ctx.beginPath();
+                    ctx.ellipse(mk.x, mk.y, rx, ry, 0, 0, Math.PI * 2);
+                    ctx.stroke();
 
-                // 클릭/터치 판정 히트박스 갱신
-                this.dog.hitBox = { x: dogX, y: dogY - 38 * s, r: 54 * s };
+                    ctx.fillStyle = `rgba(255, 215, 150, ${mk.life * 0.7})`;
+                    ctx.beginPath();
+                    ctx.ellipse(mk.x, mk.y + 1 * s, 3.6 * s, 2.3 * s, 0, 0, Math.PI * 2);
+                    ctx.arc(mk.x - 3.5 * s, mk.y - 2 * s, 1.3 * s, 0, Math.PI * 2);
+                    ctx.arc(mk.x, mk.y - 3 * s, 1.3 * s, 0, Math.PI * 2);
+                    ctx.arc(mk.x + 3.5 * s, mk.y - 2 * s, 1.3 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
 
-                const breath = Math.sin(this.time * 2.4) * 1.3 * s;
-                const look = this.dog.lookAtViewer; // 0: 불꽃 응시, 1: 카메라(사용자) 응시
+            _drawYardDog(ctx) {
+                const depthRatio = Math.max(0.78, Math.min(1.08, 0.82 + ((this.dog.y - this.height * 0.48) / (this.height * 0.42)) * 0.24));
+                const s = this.scale * depthRatio;
+
+                const dogX = this.dog.x;
+                const dogY = this.dog.y;
+
+                this.dog.hitBox = { x: dogX, y: dogY - 36 * s, r: 54 * s };
+
+                const moving = this.dog.isMoving;
+                const bounce = moving ? Math.abs(Math.sin(this.dog.walkPhase)) * 3.8 * s : 0;
+                const breath = moving ? 0 : Math.sin(this.time * 2.4) * 1.3 * s;
+                const look = moving ? 0 : this.dog.lookAtViewer;
                 const happy = this.dog.happyTimer > 0;
-                const wagSpeed = happy ? 17 : 5.5;
-                const wagAmp = happy ? 0.58 : 0.24;
+                const wagSpeed = moving ? 14 : (happy ? 17 : 5.5);
+                const wagAmp = moving ? 0.45 : (happy ? 0.58 : 0.24);
                 const tailAngle = Math.sin(this.time * wagSpeed) * wagAmp;
-
-                // 1. 왼쪽 철제 기둥 하단에서 강아지 목줄 고리까지 이어지는 얇은 흰색/은색 리드줄 (26967.jpg & 27271.jpg)
-                const postAnchorX = w * 0.345;
-                const postAnchorY = h * 0.455;
-                const collarRingX = dogX - 10 * s;
-                const collarRingY = dogY - 46 * s + breath * 0.6;
-
-                ctx.save();
-                ctx.strokeStyle = 'rgba(205, 215, 225, 0.42)';
-                ctx.lineWidth = Math.max(1.1, 1.4 * s);
-                ctx.beginPath();
-                ctx.moveTo(postAnchorX, postAnchorY);
-                ctx.quadraticCurveTo(
-                    (postAnchorX + collarRingX) * 0.48,
-                    Math.max(postAnchorY + 35 * s, collarRingY + 18 * s),
-                    collarRingX,
-                    collarRingY
-                );
-                ctx.stroke();
-                ctx.restore();
+                const fireDir = this.chimineaX >= dogX ? 1 : -1;
 
                 ctx.save();
                 ctx.translate(dogX, dogY);
 
-                // 2. 바닥 그림자
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
                 ctx.beginPath();
-                ctx.ellipse(2 * s, 3 * s, 28 * s, 10 * s, -0.1, 0, Math.PI * 2);
+                ctx.ellipse(0, 3 * s, (moving ? 32 : 28) * s, 9.5 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 3. 살랑살랑 흔드는 꼬리 (몸통 왼쪽 뒤편)
-                ctx.save();
-                ctx.translate(-17 * s, -15 * s);
-                ctx.rotate(-0.65 + tailAngle);
-                const tailGrad = ctx.createLinearGradient(0, 0, -24 * s, -14 * s);
-                tailGrad.addColorStop(0, '#9c4e22');
-                tailGrad.addColorStop(0.75, '#7a3916');
-                tailGrad.addColorStop(1, '#e8dcc8'); // 꼬리 끝 살짝 밝은 털
-                ctx.strokeStyle = tailGrad;
-                ctx.lineWidth = 7.5 * s;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(0, 0);
-                ctx.quadraticCurveTo(-12 * s, -12 * s, -22 * s, -8 * s);
-                ctx.stroke();
-                ctx.restore();
-
-                // 4. 뒷다리 엉덩이 & 하얀 뒷발끝 (26967.jpg 디테일)
-                ctx.fillStyle = '#964a1f';
-                ctx.beginPath();
-                ctx.ellipse(-10 * s, -15 * s, 16 * s, 18 * s, -0.15, 0, Math.PI * 2);
-                ctx.fill();
-
-                // 5. 몸통 (황갈색 등털 + 화로 쪽 따뜻한 주황 반사광 + 하얀 가슴털)
-                const bodyGrad = ctx.createLinearGradient(-22 * s, -48 * s, 22 * s, 0);
-                bodyGrad.addColorStop(0, '#7c3b17');     // 어두운 왼쪽 등
-                bodyGrad.addColorStop(0.55, '#b65e2a');  // 따뜻한 황갈색 털
-                bodyGrad.addColorStop(1, '#e58742');     // 화로 불빛을 받은 오른쪽 옆구리
-                ctx.fillStyle = bodyGrad;
-                ctx.beginPath();
-                ctx.moveTo(-19 * s, -10 * s);
-                ctx.quadraticCurveTo(-21 * s, -36 * s, -12 * s, -48 * s + breath);
-                ctx.lineTo(13 * s, -47 * s + breath);
-                ctx.quadraticCurveTo(21 * s, -28 * s, 16 * s, -6 * s);
-                ctx.quadraticCurveTo(0, 2 * s, -19 * s, -10 * s);
-                ctx.closePath();
-                ctx.fill();
-
-                // 하얀 앞가슴 털 (고개를 돌릴수록 더 잘 보임)
-                ctx.fillStyle = '#efe7d8';
-                ctx.beginPath();
-                ctx.ellipse((6 - look * 4) * s, -26 * s + breath * 0.7, (8 + look * 3) * s, 16 * s, 0.15, 0, Math.PI * 2);
-                ctx.fill();
-
-                // 6. 가지런히 모은 두 앞다리와 하얀 발 (26967.jpg의 가지런한 앞발)
-                // 왼쪽 앞다리
-                ctx.fillStyle = '#b9612b';
-                ctx.beginPath();
-                ctx.roundRect(-4 * s, -22 * s, 8 * s, 22 * s, 4 * s);
-                ctx.fill();
-                // 오른쪽 앞다리
-                ctx.fillStyle = '#cf7236';
-                ctx.beginPath();
-                ctx.roundRect(6 * s, -21 * s, 8 * s, 22 * s, 4 * s);
-                ctx.fill();
-
-                // 하얀 양말을 신은 듯한 앞발끝
-                ctx.fillStyle = '#f2eadc';
-                ctx.beginPath();
-                ctx.ellipse(0 * s, 0.5 * s, 5.2 * s, 3.4 * s, 0, 0, Math.PI * 2);
-                ctx.ellipse(10 * s, 1.5 * s, 5.2 * s, 3.4 * s, 0, 0, Math.PI * 2);
-                ctx.fill();
-
-                // 7. 붉은색에 남색 중앙 줄무늬가 들어간 목줄 & 여분 스트랩 (27271.jpg & 26967.jpg 핵심 포인트!)
-                const collarY = -47 * s + breath * 0.8;
-                ctx.save();
-                ctx.translate(0, collarY);
-                ctx.rotate(0.08);
-
-                // 목줄 붉은 바탕 밴드
-                ctx.strokeStyle = '#b92b27';
-                ctx.lineWidth = 6.2 * s;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(-14 * s, -1 * s);
-                ctx.quadraticCurveTo(1 * s, 4 * s, 15 * s, -1 * s);
-                ctx.stroke();
-
-                // 목줄 중앙 남색(네이비) 줄무늬
-                ctx.strokeStyle = '#1e325c';
-                ctx.lineWidth = 2.4 * s;
-                ctx.beginPath();
-                ctx.moveTo(-13.5 * s, -1 * s);
-                ctx.quadraticCurveTo(1 * s, 4 * s, 14.5 * s, -1 * s);
-                ctx.stroke();
-
-                // 27271.jpg처럼 오른쪽으로 삐죽 나와 있는 목줄 끝자락 스트랩
-                ctx.strokeStyle = '#a82622';
-                ctx.lineWidth = 4.2 * s;
-                ctx.beginPath();
-                ctx.moveTo(14 * s, -0.5 * s);
-                ctx.quadraticCurveTo(23 * s, 1.5 * s, 30 * s, -0.5 * s);
-                ctx.stroke();
-                ctx.strokeStyle = '#1e325c';
-                ctx.lineWidth = 1.6 * s;
-                ctx.beginPath();
-                ctx.moveTo(14 * s, -0.5 * s);
-                ctx.quadraticCurveTo(23 * s, 1.5 * s, 29 * s, -0.5 * s);
-                ctx.stroke();
-
-                // 왼쪽 금속 버클/D링 (리드줄 연결부)
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 1.8 * s;
-                ctx.beginPath();
-                ctx.arc(-13 * s, 0, 3.2 * s, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.restore();
-
-                // 8. 머리 & 귀 & 표정 (화로 쪽을 보다가 가끔 사용자 쪽으로 고개를 돌림)
-                const headShiftX = (4 - look * 5) * s;
-                const headTilt = happy ? Math.sin(this.time * 7) * 0.08 + 0.1 : (look * 0.07);
-
-                ctx.save();
-                ctx.translate(headShiftX, -63 * s + breath);
-                ctx.rotate(headTilt);
-
-                // 귀 1: 오른쪽 귀 (화로 쪽 귀 - 쫑긋하게 위로 솟은 삼각형 귀)
-                const rightEarTwitch = this.dog.earTwitch * 0.08;
-                ctx.save();
-                ctx.translate(10 * s, -12 * s);
-                ctx.rotate(0.22 - rightEarTwitch);
-                ctx.fillStyle = '#9c4b1e';
-                ctx.beginPath();
-                ctx.moveTo(-6 * s, 4 * s);
-                ctx.lineTo(2 * s, -16 * s);
-                ctx.lineTo(8 * s, 5 * s);
-                ctx.closePath();
-                ctx.fill();
-                // 귀 안쪽 따뜻한 털
-                ctx.fillStyle = '#d98a54';
-                ctx.beginPath();
-                ctx.moveTo(-3 * s, 2 * s);
-                ctx.lineTo(2 * s, -11 * s);
-                ctx.lineTo(5 * s, 3 * s);
-                ctx.closePath();
-                ctx.fill();
-                ctx.restore();
-
-                // 귀 2: 왼쪽 귀 (26967.jpg & 27271.jpg처럼 끝부분이 살짝 앞으로 접힌 귀여운 귀)
-                ctx.save();
-                ctx.translate(-12 * s, -11 * s);
-                ctx.rotate(-0.28 + this.dog.earTwitch * 0.06);
-                ctx.fillStyle = '#873e17';
-                ctx.beginPath();
-                ctx.moveTo(-6 * s, 5 * s);
-                ctx.lineTo(-2 * s, -13 * s);
-                ctx.lineTo(6 * s, 3 * s);
-                ctx.closePath();
-                ctx.fill();
-                // 살짝 접힌 귀 끝부분 (Tipped ear)
-                ctx.fillStyle = '#6e3010';
-                ctx.beginPath();
-                ctx.moveTo(-4 * s, -11 * s);
-                ctx.lineTo(3 * s, -11 * s);
-                ctx.lineTo(0 * s, -5 * s);
-                ctx.closePath();
-                ctx.fill();
-                ctx.restore();
-
-                // 머리 본체 (둥글고 복슬복슬한 시바/진도 믹스 두상)
-                const headGrad = ctx.createRadialGradient(4 * s, -2 * s, 3 * s, 0, 0, 21 * s);
-                headGrad.addColorStop(0, '#d67438');   // 화로 불빛 받은 따뜻한 적갈색
-                headGrad.addColorStop(0.65, '#a85222');
-                headGrad.addColorStop(1, '#7a3814');
-                ctx.fillStyle = headGrad;
-                ctx.beginPath();
-                ctx.ellipse(0, 0, 18.5 * s, 16.5 * s, 0, 0, Math.PI * 2);
-                ctx.fill();
-
-                // 고개를 사용자 쪽으로 돌렸을 때 드러나는 하얀 볼털/주둥이 & 눈썹 점 (26967.jpg 얼굴 디테일)
-                if (look > 0.12) {
+                if (moving) {
                     ctx.save();
-                    ctx.globalAlpha = Math.min(1, look * 1.15);
+                    ctx.scale(this.dog.facingDir, 1);
+                    const stride = Math.sin(this.dog.walkPhase);
 
-                    // 하얀 양볼과 주둥이(Urajiro 무늬)
-                    const muzzleOffsetX = (1 - look) * 8 * s;
+                    ctx.fillStyle = '#8b431b';
+                    ctx.save();
+                    ctx.translate(-15 * s, -18 * s - bounce);
+                    ctx.rotate(-stride * 0.45);
+                    ctx.beginPath();
+                    ctx.roundRect(-3.5 * s, 0, 7 * s, 18 * s, 3.5 * s);
+                    ctx.fill();
+                    ctx.fillStyle = '#e5dccb';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 17.5 * s, 4.2 * s, 2.6 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.fillStyle = '#994b20';
+                    ctx.save();
+                    ctx.translate(12 * s, -18 * s - bounce);
+                    ctx.rotate(stride * 0.45);
+                    ctx.beginPath();
+                    ctx.roundRect(-3.5 * s, 0, 7 * s, 18 * s, 3.5 * s);
+                    ctx.fill();
+                    ctx.fillStyle = '#e5dccb';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 17.5 * s, 4.2 * s, 2.6 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(-22 * s, -28 * s - bounce);
+                    ctx.rotate(-0.5 + tailAngle);
+                    const tailGrad = ctx.createLinearGradient(0, 0, -22 * s, -12 * s);
+                    tailGrad.addColorStop(0, '#9c4e22');
+                    tailGrad.addColorStop(0.75, '#7a3916');
+                    tailGrad.addColorStop(1, '#e8dcc8');
+                    ctx.strokeStyle = tailGrad;
+                    ctx.lineWidth = 7 * s;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.quadraticCurveTo(-11 * s, -10 * s, -20 * s, -6 * s);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    const walkBodyGrad = ctx.createLinearGradient(-24 * s, -38 * s, 22 * s, -14 * s);
+                    walkBodyGrad.addColorStop(0, '#853f18');
+                    walkBodyGrad.addColorStop(0.5, '#ba612c');
+                    walkBodyGrad.addColorStop(1, '#dc7c3d');
+                    ctx.fillStyle = walkBodyGrad;
+                    ctx.beginPath();
+                    ctx.ellipse(0, -25 * s - bounce, 24 * s, 13.5 * s, -0.06, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#efe7d8';
+                    ctx.beginPath();
+                    ctx.ellipse(17 * s, -23 * s - bounce, 8.5 * s, 10 * s, 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ad5725';
+                    ctx.save();
+                    ctx.translate(-12 * s, -17 * s - bounce);
+                    ctx.rotate(stride * 0.5);
+                    ctx.beginPath();
+                    ctx.roundRect(-3.8 * s, 0, 7.6 * s, 18 * s, 3.8 * s);
+                    ctx.fill();
+                    ctx.fillStyle = '#f2eadc';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 17.5 * s, 4.6 * s, 2.8 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.fillStyle = '#c46830';
+                    ctx.save();
+                    ctx.translate(14 * s, -17 * s - bounce);
+                    ctx.rotate(-stride * 0.5);
+                    ctx.beginPath();
+                    ctx.roundRect(-3.8 * s, 0, 7.6 * s, 18 * s, 3.8 * s);
+                    ctx.fill();
+                    ctx.fillStyle = '#f2eadc';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 17.5 * s, 4.6 * s, 2.8 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(21 * s, -41 * s - bounce * 1.15);
+                    ctx.rotate(Math.sin(this.dog.walkPhase * 2) * 0.05);
+
+                    ctx.save();
+                    ctx.translate(-5 * s, -11 * s);
+                    ctx.rotate(-0.18);
+                    ctx.fillStyle = '#873e17';
+                    ctx.beginPath();
+                    ctx.moveTo(-5 * s, 4 * s);
+                    ctx.lineTo(-1 * s, -13 * s);
+                    ctx.lineTo(5 * s, 3 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#6e3010';
+                    ctx.beginPath();
+                    ctx.moveTo(-3 * s, -11 * s);
+                    ctx.lineTo(3 * s, -10 * s);
+                    ctx.lineTo(0, -5 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(2 * s, -12 * s);
+                    ctx.rotate(0.16);
+                    ctx.fillStyle = '#9c4b1e';
+                    ctx.beginPath();
+                    ctx.moveTo(-5 * s, 4 * s);
+                    ctx.lineTo(1 * s, -15 * s);
+                    ctx.lineTo(7 * s, 4 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#d98a54';
+                    ctx.beginPath();
+                    ctx.moveTo(-2.5 * s, 2 * s);
+                    ctx.lineTo(1 * s, -10 * s);
+                    ctx.lineTo(4 * s, 2.5 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.fillStyle = '#c2652e';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 15.5 * s, 14.5 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
                     ctx.fillStyle = '#f3ece0';
                     ctx.beginPath();
-                    ctx.ellipse(muzzleOffsetX - 6 * s, 6 * s, 7.5 * s, 6 * s, -0.2, 0, Math.PI * 2);
-                    ctx.ellipse(muzzleOffsetX + 6 * s, 6 * s, 7.5 * s, 6 * s, 0.2, 0, Math.PI * 2);
-                    ctx.ellipse(muzzleOffsetX, 7.5 * s, 6.5 * s, 5.5 * s, 0, 0, Math.PI * 2);
+                    ctx.ellipse(11 * s, 4.5 * s, 8 * s, 5.2 * s, 0.1, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 눈썹 위 하얀 콩알 무늬 (26967.jpg의 매력 포인트)
-                    ctx.fillStyle = '#efe5d4';
+                    ctx.fillStyle = '#1b110b';
                     ctx.beginPath();
-                    ctx.ellipse(muzzleOffsetX - 5.5 * s, -5.5 * s, 2.1 * s, 1.4 * s, -0.2, 0, Math.PI * 2);
-                    ctx.ellipse(muzzleOffsetX + 5.5 * s, -5.5 * s, 2.1 * s, 1.4 * s, 0.2, 0, Math.PI * 2);
+                    ctx.arc(6 * s, -2 * s, 2.1 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffedd5';
+                    ctx.beginPath();
+                    ctx.arc(6.7 * s, -2.6 * s, 0.8 * s, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 초롱초롱한 두 눈 (쓰다듬으면 반달 눈웃음)
-                    if (happy) {
-                        ctx.strokeStyle = '#1c130d';
-                        ctx.lineWidth = 2 * s;
-                        ctx.lineCap = 'round';
+                    ctx.fillStyle = '#161414';
+                    ctx.beginPath();
+                    ctx.arc(17.5 * s, 3.2 * s, 2.3 * s, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                    ctx.restore();
+                } else {
+                    ctx.save();
+                    ctx.scale(this.dog.facingDir, 1);
+
+                    ctx.save();
+                    ctx.translate(-17 * s, -15 * s);
+                    ctx.rotate(-0.65 + tailAngle);
+                    const tailGrad = ctx.createLinearGradient(0, 0, -24 * s, -14 * s);
+                    tailGrad.addColorStop(0, '#9c4e22');
+                    tailGrad.addColorStop(0.75, '#7a3916');
+                    tailGrad.addColorStop(1, '#e8dcc8');
+                    ctx.strokeStyle = tailGrad;
+                    ctx.lineWidth = 7.5 * s;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.quadraticCurveTo(-12 * s, -12 * s, -22 * s, -8 * s);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.fillStyle = '#964a1f';
+                    ctx.beginPath();
+                    ctx.ellipse(-10 * s, -15 * s, 16 * s, 18 * s, -0.15, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const bodyGrad = ctx.createLinearGradient(-22 * s, -48 * s, 22 * s, 0);
+                    bodyGrad.addColorStop(0, '#7c3b17');
+                    bodyGrad.addColorStop(0.55, '#b65e2a');
+                    bodyGrad.addColorStop(1, fireDir * this.dog.facingDir > 0 ? '#e58742' : '#c96d34');
+                    ctx.fillStyle = bodyGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(-19 * s, -10 * s);
+                    ctx.quadraticCurveTo(-21 * s, -36 * s, -12 * s, -48 * s + breath);
+                    ctx.lineTo(13 * s, -47 * s + breath);
+                    ctx.quadraticCurveTo(21 * s, -28 * s, 16 * s, -6 * s);
+                    ctx.quadraticCurveTo(0, 2 * s, -19 * s, -10 * s);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#efe7d8';
+                    ctx.beginPath();
+                    ctx.ellipse((6 - look * 4) * s, -26 * s + breath * 0.7, (8 + look * 3) * s, 16 * s, 0.15, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#b9612b';
+                    ctx.beginPath();
+                    ctx.roundRect(-4 * s, -22 * s, 8 * s, 22 * s, 4 * s);
+                    ctx.fill();
+                    ctx.fillStyle = '#cf7236';
+                    ctx.beginPath();
+                    ctx.roundRect(6 * s, -21 * s, 8 * s, 22 * s, 4 * s);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#f2eadc';
+                    ctx.beginPath();
+                    ctx.ellipse(0 * s, 0.5 * s, 5.2 * s, 3.4 * s, 0, 0, Math.PI * 2);
+                    ctx.ellipse(10 * s, 1.5 * s, 5.2 * s, 3.4 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const headShiftX = (4 - look * 5) * s;
+                    const headTilt = happy ? Math.sin(this.time * 7) * 0.08 + 0.1 : (look * 0.07);
+
+                    ctx.save();
+                    ctx.translate(headShiftX, -63 * s + breath);
+                    ctx.rotate(headTilt);
+
+                    const rightEarTwitch = this.dog.earTwitch * 0.08;
+                    ctx.save();
+                    ctx.translate(10 * s, -12 * s);
+                    ctx.rotate(0.22 - rightEarTwitch);
+                    ctx.fillStyle = '#9c4b1e';
+                    ctx.beginPath();
+                    ctx.moveTo(-6 * s, 4 * s);
+                    ctx.lineTo(2 * s, -16 * s);
+                    ctx.lineTo(8 * s, 5 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#d98a54';
+                    ctx.beginPath();
+                    ctx.moveTo(-3 * s, 2 * s);
+                    ctx.lineTo(2 * s, -11 * s);
+                    ctx.lineTo(5 * s, 3 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+
+                    ctx.save();
+                    ctx.translate(-12 * s, -11 * s);
+                    ctx.rotate(-0.28 + this.dog.earTwitch * 0.06);
+                    ctx.fillStyle = '#873e17';
+                    ctx.beginPath();
+                    ctx.moveTo(-6 * s, 5 * s);
+                    ctx.lineTo(-2 * s, -13 * s);
+                    ctx.lineTo(6 * s, 3 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#6e3010';
+                    ctx.beginPath();
+                    ctx.moveTo(-4 * s, -11 * s);
+                    ctx.lineTo(3 * s, -11 * s);
+                    ctx.lineTo(0, -5 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+
+                    const headGrad = ctx.createRadialGradient(4 * s, -2 * s, 3 * s, 0, 0, 21 * s);
+                    headGrad.addColorStop(0, '#d67438');
+                    headGrad.addColorStop(0.65, '#a85222');
+                    headGrad.addColorStop(1, '#7a3814');
+                    ctx.fillStyle = headGrad;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 18.5 * s, 16.5 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (look > 0.12) {
+                        ctx.save();
+                        ctx.globalAlpha = Math.min(1, look * 1.15);
+
+                        const muzzleOffsetX = (1 - look) * 8 * s;
+                        ctx.fillStyle = '#f3ece0';
                         ctx.beginPath();
-                        ctx.arc(muzzleOffsetX - 6 * s, -1.5 * s, 2.6 * s, Math.PI * 1.1, Math.PI * 1.9);
-                        ctx.stroke();
-                        ctx.beginPath();
-                        ctx.arc(muzzleOffsetX + 6 * s, -1.5 * s, 2.6 * s, Math.PI * 1.1, Math.PI * 1.9);
-                        ctx.stroke();
-                    } else {
-                        ctx.fillStyle = '#1b110b';
-                        ctx.beginPath();
-                        ctx.arc(muzzleOffsetX - 6 * s, -1.5 * s, 2.3 * s, 0, Math.PI * 2);
-                        ctx.arc(muzzleOffsetX + 6 * s, -1.5 * s, 2.3 * s, 0, Math.PI * 2);
+                        ctx.ellipse(muzzleOffsetX - 6 * s, 6 * s, 7.5 * s, 6 * s, -0.2, 0, Math.PI * 2);
+                        ctx.ellipse(muzzleOffsetX + 6 * s, 6 * s, 7.5 * s, 6 * s, 0.2, 0, Math.PI * 2);
+                        ctx.ellipse(muzzleOffsetX, 7.5 * s, 6.5 * s, 5.5 * s, 0, 0, Math.PI * 2);
                         ctx.fill();
 
-                        // 눈동자 속 모닥불 반사 하이라이트
-                        ctx.fillStyle = '#ffedd5';
+                        ctx.fillStyle = '#efe5d4';
                         ctx.beginPath();
-                        ctx.arc(muzzleOffsetX - 5.2 * s, -2.2 * s, 0.85 * s, 0, Math.PI * 2);
-                        ctx.arc(muzzleOffsetX + 6.8 * s, -2.2 * s, 0.85 * s, 0, Math.PI * 2);
+                        ctx.ellipse(muzzleOffsetX - 5.5 * s, -5.5 * s, 2.1 * s, 1.4 * s, -0.2, 0, Math.PI * 2);
+                        ctx.ellipse(muzzleOffsetX + 5.5 * s, -5.5 * s, 2.1 * s, 1.4 * s, 0.2, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (happy) {
+                            ctx.strokeStyle = '#1c130d';
+                            ctx.lineWidth = 2 * s;
+                            ctx.lineCap = 'round';
+                            ctx.beginPath();
+                            ctx.arc(muzzleOffsetX - 6 * s, -1.5 * s, 2.6 * s, Math.PI * 1.1, Math.PI * 1.9);
+                            ctx.stroke();
+                            ctx.beginPath();
+                            ctx.arc(muzzleOffsetX + 6 * s, -1.5 * s, 2.6 * s, Math.PI * 1.1, Math.PI * 1.9);
+                            ctx.stroke();
+                        } else {
+                            ctx.fillStyle = '#1b110b';
+                            ctx.beginPath();
+                            ctx.arc(muzzleOffsetX - 6 * s, -1.5 * s, 2.3 * s, 0, Math.PI * 2);
+                            ctx.arc(muzzleOffsetX + 6 * s, -1.5 * s, 2.3 * s, 0, Math.PI * 2);
+                            ctx.fill();
+
+                            ctx.fillStyle = '#ffedd5';
+                            ctx.beginPath();
+                            ctx.arc(muzzleOffsetX - 5.2 * s, -2.2 * s, 0.85 * s, 0, Math.PI * 2);
+                            ctx.arc(muzzleOffsetX + 6.8 * s, -2.2 * s, 0.85 * s, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+
+                        ctx.fillStyle = '#161414';
+                        ctx.beginPath();
+                        ctx.ellipse(muzzleOffsetX, 5.2 * s, 3.1 * s, 2.3 * s, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    } else {
+                        ctx.fillStyle = '#efe6d6';
+                        ctx.beginPath();
+                        ctx.ellipse(11 * s, 5 * s, 6 * s, 4.5 * s, 0.25, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#181414';
+                        ctx.beginPath();
+                        ctx.arc(16.5 * s, 3.5 * s, 2.2 * s, 0, Math.PI * 2);
                         ctx.fill();
                     }
 
-                    // 까만 코
-                    ctx.fillStyle = '#161414';
-                    ctx.beginPath();
-                    ctx.ellipse(muzzleOffsetX, 5.2 * s, 3.1 * s, 2.3 * s, 0, 0, Math.PI * 2);
-                    ctx.fill();
                     ctx.restore();
-                } else {
-                    // 화로 불꽃을 바라볼 때: 오른쪽 볼의 하얀 털과 콧등 윤곽
-                    ctx.fillStyle = '#efe6d6';
-                    ctx.beginPath();
-                    ctx.ellipse(11 * s, 5 * s, 6 * s, 4.5 * s, 0.25, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = '#181414';
-                    ctx.beginPath();
-                    ctx.arc(16.5 * s, 3.5 * s, 2.2 * s, 0, Math.PI * 2);
-                    ctx.fill();
+                    ctx.restore();
                 }
 
-                ctx.restore();
                 ctx.restore();
             }
 
@@ -2013,9 +2132,8 @@
                 }
             }
 
-            // 화면 우측 끝 전경 기둥 프레이밍 (27343.jpg 우측 가장자리의 따뜻한 불빛이 비치는 기둥)
             _drawForegroundFrame(ctx, w, h) {
-                if (w < 420) return; // 작은 모바일 화면에서는 시야 확보를 위해 생략
+                if (w < 420) return;
                 const pillarW = Math.min(34, w * 0.045);
                 const grad = ctx.createLinearGradient(w - pillarW, 0, w, 0);
                 grad.addColorStop(0, '#4a2b1a');
@@ -2027,26 +2145,31 @@
         }
 
         /**
-         * ============================================================================
          * 3. 애플리케이션 상태 및 UI 인터랙션 컨트롤러
-         * ============================================================================
          */
         window.addEventListener('DOMContentLoaded', () => {
             const canvas = document.getElementById('fireCanvas');
+            if (!canvas) return;
+
             const renderer = new HomeYardFireRenderer(canvas);
             const soundEngine = new YardSoundEngine();
 
-            // 애니메이션 메인 루프
             function animate() {
-                renderer.update();
-                renderer.draw();
+                try {
+                    const stepped = renderer.update();
+                    if (stepped) {
+                        soundEngine.playPawStep();
+                    }
+                    renderer.draw();
+                } catch (err) {
+                    console.error('렌더링 루프 오류:', err);
+                }
                 requestAnimationFrame(animate);
             }
-            animate();
+            requestAnimationFrame(animate);
 
             window.addEventListener('resize', () => renderer.resize());
 
-            // UI 요소 참조
             const topBar = document.getElementById('topBar');
             const bottomDock = document.getElementById('bottomDock');
             const zenToast = document.getElementById('zenToast');
@@ -2062,7 +2185,7 @@
             let quoteTimeout = null;
 
             function showZenMessage(text, duration = 4500) {
-                if (isImmersive) return;
+                if (isImmersive || !zenToast || !zenQuoteText) return;
                 zenQuoteText.textContent = text;
                 zenToast.style.opacity = '0.95';
                 clearTimeout(quoteTimeout);
@@ -2072,10 +2195,11 @@
             }
 
             setTimeout(() => {
-                zenToast.style.opacity = '0';
+                if (zenToast) zenToast.style.opacity = '0';
             }, 6000);
 
             function updateAudioButtonUI(playing) {
+                if (!iconMuted || !iconPlaying || !masterAudioLabel || !masterAudioBtn) return;
                 if (playing) {
                     iconMuted.classList.add('hidden');
                     iconPlaying.classList.remove('hidden');
@@ -2089,16 +2213,15 @@
                 }
             }
 
-            masterAudioBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const playing = soundEngine.togglePlay();
-                updateAudioButtonUI(playing);
-                if (playing) {
-                    showZenMessage('앞마당의 밤바람과 장작 타는 소리가 시작되었습니다.');
-                }
-            });
+            if (masterAudioBtn) {
+                masterAudioBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const playing = soundEngine.togglePlay();
+                    updateAudioButtonUI(playing);
+                    showZenMessage(playing ? '앞마당의 밤소리와 장작 타는 소리가 흐릅니다.' : '소리를 껐습니다.');
+                });
+            }
 
-            // 캔버스 클릭/터치 동작
             canvas.addEventListener('click', (e) => {
                 if (isImmersive) {
                     setImmersiveMode(false);
@@ -2115,11 +2238,21 @@
                     return;
                 }
 
-                renderer.stokeFire(22);
+                if (renderer.isPointOnChiminea(clickX, clickY)) {
+                    renderer.stokeFire(26);
+                    soundEngine.triggerWoodBurst();
+                    return;
+                }
+
+                if (renderer.isPointOnYardFloor(clickX, clickY)) {
+                    renderer.moveDogTo(clickX, clickY);
+                    return;
+                }
+
+                renderer.stokeFire(18);
                 soundEngine.triggerWoodBurst();
             });
 
-            // 장작 넣기 버튼
             document.getElementById('addLogBtn').addEventListener('click', (e) => {
                 e.stopPropagation();
                 renderer.stokeFire(42);
@@ -2127,7 +2260,6 @@
                 showZenMessage('치미니아 화로에 새 장작을 넣었습니다. 불꽃이 따뜻하게 타오릅니다.');
             });
 
-            // 강아지 쓰다듬기 버튼
             document.getElementById('petDogBtn').addEventListener('click', (e) => {
                 e.stopPropagation();
                 renderer.petDog();
@@ -2135,10 +2267,10 @@
                 showZenMessage('강아지를 쓰다듬자 눈웃음을 지으며 꼬리를 살랑살랑 흔듭니다.');
             });
 
-            // 알전구 켜기/끄기 버튼
             const toggleLightsBtn = document.getElementById('toggleLightsBtn');
             const lightsBtnLabel = document.getElementById('lightsBtnLabel');
             function syncLightsButtonUI(isOn) {
+                if (!lightsBtnLabel || !toggleLightsBtn) return;
                 if (isOn) {
                     lightsBtnLabel.textContent = '알전구 끄기';
                     toggleLightsBtn.classList.add('bg-amber-500/15', 'text-amber-200');
@@ -2158,7 +2290,6 @@
                 showZenMessage(nextState ? '태양광 지붕 아래 따뜻한 알전구를 켰습니다.' : '알전구를 끄고 오롯이 화롯불에만 집중합니다.');
             });
 
-            // 앞마당 분위기 선택
             document.getElementById('roomSelector').addEventListener('change', (e) => {
                 const val = e.target.value;
                 renderer.setTheme(val);
@@ -2171,7 +2302,6 @@
                 showZenMessage(names[val]);
             });
 
-            // 몰입 모드 (UI 숨기기)
             function setImmersiveMode(hide) {
                 isImmersive = hide;
                 if (hide) {
@@ -2195,7 +2325,6 @@
                 setImmersiveMode(true);
             });
 
-            // 팝업 패널 제어
             const soundMixerPanel = document.getElementById('soundMixerPanel');
             const timerPanel = document.getElementById('timerPanel');
 
@@ -2228,14 +2357,15 @@
                 btn.addEventListener('click', (e) => {
                     e.stopPropagation();
                     const targetId = btn.getAttribute('data-close-panel');
-                    document.getElementById(targetId).classList.add('hidden');
+                    const panel = document.getElementById(targetId);
+                    if (panel) panel.classList.add('hidden');
                 });
             });
 
-            // 사운드 믹서 슬라이더 연결
             const bindSlider = (sliderId, labelId, channel) => {
                 const slider = document.getElementById(sliderId);
                 const label = document.getElementById(labelId);
+                if (!slider || !label) return;
                 slider.addEventListener('input', (e) => {
                     const val = parseInt(e.target.value, 10);
                     label.textContent = `${val}%`;
@@ -2246,7 +2376,6 @@
             bindSlider('volWind', 'valWind', 'wind');
             bindSlider('volRain', 'valRain', 'rain');
 
-            // 풀벌레/귀뚜라미 소리 토글
             const toggleAutoChimeBtn = document.getElementById('toggleAutoChime');
             toggleAutoChimeBtn.addEventListener('click', () => {
                 soundEngine.autoCricket = !soundEngine.autoCricket;
@@ -2260,7 +2389,6 @@
                 }
             });
 
-            // 명상 타이머 로직
             let timerInterval = null;
             let remainingSeconds = 0;
             const timerDisplayBadge = document.getElementById('timerDisplayBadge');
@@ -2309,7 +2437,6 @@
                 meditationCompleteModal.classList.add('hidden');
             });
 
-            // 고민 태우기 모달 로직
             const worryModal = document.getElementById('worryModal');
             const hanjiCard = document.getElementById('hanjiCard');
             const worryInput = document.getElementById('worryInput');
