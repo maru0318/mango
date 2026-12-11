@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>우리집 앞마당 불멍 — 방울이와 함께하는 화로 명상</title>
+    <title>우리집 앞마당 불멍</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 한국어 서체(Noto Serif KR, Noto Sans KR) 및 Inter 폰트 -->
@@ -161,7 +161,7 @@
 </head>
 <body>
     <!-- 메인 인터랙티브 캔버스 -->
-    <canvas id="fireCanvas" aria-label="우리집 앞마당 치미니아 화로와 방울이 불멍 캔버스"></canvas>
+    <canvas id="fireCanvas" aria-label="우리집 앞마당 치미니아 화로와 방울이·광복이 불멍 캔버스"></canvas>
 
     <!-- 상단 헤더 바 -->
     <header id="topBar" class="ui-layer fixed top-0 left-0 right-0 p-3 sm:p-5 flex flex-wrap items-center justify-between gap-2.5 pointer-events-none">
@@ -612,6 +612,39 @@
                 }
             }
 
+            playDogBarkSound(pitchScale = 1.0) {
+                if (!this.ctx || !this.isPlaying) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    for (let i = 0; i < 2; i++) {
+                        const t = now + i * 0.13;
+                        const osc = this.ctx.createOscillator();
+                        const filter = this.ctx.createBiquadFilter();
+                        const gain = this.ctx.createGain();
+
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(255 * pitchScale, t);
+                        osc.frequency.exponentialRampToValueAtTime(145 * pitchScale, t + 0.09);
+
+                        filter.type = 'bandpass';
+                        filter.frequency.setValueAtTime(680 * pitchScale, t);
+                        filter.Q.value = 2.2;
+
+                        gain.gain.setValueAtTime(0.0001, t);
+                        gain.gain.linearRampToValueAtTime(0.11, t + 0.012);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.105);
+
+                        osc.connect(filter);
+                        filter.connect(gain);
+                        gain.connect(this.masterGain);
+                        osc.start(t);
+                        osc.stop(t + 0.115);
+                    }
+                } catch (err) {
+                    // 무시
+                }
+            }
+
             setVolume(channel, value) {
                 this.volumes[channel] = Math.max(0, Math.min(1, value));
                 if (!this.ctx) return;
@@ -640,7 +673,7 @@
         }
 
         /**
-         * 2. 우리집 앞마당 · 치미니아 화로 · 강아지 '방울이' 렌더러
+         * 2. 우리집 앞마당 · 치미니아 화로 · 강아지 '방울이' & '광복이' 렌더러
          */
         class HomeYardFireRenderer {
             constructor(canvas) {
@@ -654,14 +687,6 @@
                 this.fireIntensity = 1.0;
                 this.targetIntensity = 1.0;
 
-                this.timeOfDay = 'night'; // morning | day | afternoon | night
-                this.weather = 'clear';   // clear | cloudy | rain | snow
-                this.lightsOn = true;
-                this.showDogName = true;
-
-                this.chimineaX = this.width * 0.52;
-                this.chimineaBaseY = this.height * 0.77;
-
                 this.timeOfDay = 'night'; // day | night
                 this.weather = 'clear';   // clear | snow | rain
                 this.lightsOn = true;
@@ -672,9 +697,9 @@
 
                 this.dog = {
                     name: '방울이',
-                    x: this.width * 0.31,
+                    x: this.width * 0.29,
                     y: this.height * 0.81,
-                    targetX: this.width * 0.31,
+                    targetX: this.width * 0.29,
                     targetY: this.height * 0.81,
                     isMoving: false,
                     facingDir: 1,
@@ -688,6 +713,26 @@
                     nextLookSwitch: 3.0,
                     stepSoundTimer: 0,
                     stepCallback: null
+                };
+
+                this.gwangbok = {
+                    name: '광복이',
+                    x: this.width * 0.76,
+                    y: this.height * 0.81,
+                    targetX: this.width * 0.76,
+                    targetY: this.height * 0.81,
+                    isMoving: false,
+                    facingDir: -1,
+                    walkCycle: 0,
+                    happyBoost: 0.35,
+                    earTwitch: 0,
+                    blinkTimer: 3.1,
+                    isBlinking: false,
+                    stepSoundTimer: 0,
+                    stepCallback: null,
+                    barkTimer: 0,
+                    barkPulse: 0,
+                    barkCallback: null
                 };
 
                 this.incomingLogs = [];
@@ -730,25 +775,30 @@
                 this.canvas.style.height = this.height + 'px';
                 this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-                // 화로와 방울이를 더 크고 입체적으로 보이게 스케일 보정
                 this.scale = Math.max(0.88, Math.min(1.68, Math.min(this.width / 820, this.height / 720)));
-
-                const prevChimX = this.chimineaX || this.width * 0.54;
-                const prevChimY = this.chimineaBaseY || this.height * 0.78;
-                const relDogX = (this.dog.x - prevChimX) / Math.max(1, this.scale);
-                const relDogY = (this.dog.y - prevChimY) / Math.max(1, this.scale);
 
                 this.chimineaX = this.width * 0.54;
                 this.chimineaBaseY = this.height * 0.78;
 
                 const clamped = this._clampToYardFloor(
-                    this.chimineaX + relDogX * this.scale,
-                    this.chimineaBaseY + relDogY * this.scale
+                    this.width * 0.29,
+                    this.height * 0.81
                 );
                 this.dog.x = clamped.x;
                 this.dog.y = clamped.y;
                 this.dog.targetX = clamped.x;
                 this.dog.targetY = clamped.y;
+
+                if (this.gwangbok) {
+                    const clampedGb = this._clampToYardFloor(
+                        this.width * 0.76,
+                        this.height * 0.81
+                    );
+                    this.gwangbok.x = clampedGb.x;
+                    this.gwangbok.y = clampedGb.y;
+                    this.gwangbok.targetX = clampedGb.x;
+                    this.gwangbok.targetY = clampedGb.y;
+                }
             }
 
             _clampToYardFloor(x, y) {
@@ -839,12 +889,33 @@
                 return dx <= 54 * s && dy >= -92 * s && dy <= 20 * s;
             }
 
+            isPointOnGwangbok(x, y) {
+                if (!this.gwangbok) return false;
+                const s = this.scale;
+                const dx = Math.abs(x - this.gwangbok.x);
+                const dy = y - this.gwangbok.y;
+                return dx <= 54 * s && dy >= -92 * s && dy <= 20 * s;
+            }
+
+            triggerGwangbokBark() {
+                if (!this.gwangbok) return;
+                const gb = this.gwangbok;
+                gb.barkPulse = 1.0;
+                gb.barkTimer = 0.72;
+                gb.earTwitch = 1.0;
+                gb.happyBoost = Math.max(gb.happyBoost, 0.75);
+                if (typeof gb.barkCallback === 'function') {
+                    gb.barkCallback();
+                }
+            }
+
             moveDogTo(x, y) {
                 const clamped = this._clampToYardFloor(x, y);
                 this.dog.targetX = clamped.x;
                 this.dog.targetY = clamped.y;
                 this.dog.isMoving = true;
                 this.dog.earTwitch = 1.0;
+                this.triggerGwangbokBark();
 
                 this.moveMarkers.push({
                     x: clamped.x,
@@ -879,6 +950,40 @@
                     this.sparkles.push({
                         x: this.dog.x + (Math.random() - 0.5) * 44 * s,
                         y: this.dog.y - (20 + Math.random() * 48) * s,
+                        vx: (Math.random() - 0.5) * 32 * s,
+                        vy: -(15 + Math.random() * 28) * s,
+                        size: (2 + Math.random() * 2.5) * s,
+                        life: 0.8 + Math.random() * 0.5,
+                        alpha: 1.0
+                    });
+                }
+            }
+
+            petGwangbok() {
+                if (!this.gwangbok) return;
+                const gb = this.gwangbok;
+                gb.happyBoost = 1.0;
+                gb.earTwitch = 1.0;
+                gb.isBlinking = false;
+                this.triggerGwangbokBark();
+
+                const s = this.scale;
+                for (let i = 0; i < 6; i++) {
+                    this.loveHearts.push({
+                        x: gb.x + (Math.random() - 0.5) * 38 * s,
+                        y: gb.y - (52 + Math.random() * 18) * s,
+                        vx: (Math.random() - 0.5) * 16 * s,
+                        vy: -(24 + Math.random() * 20) * s,
+                        size: (11 + Math.random() * 6) * s,
+                        alpha: 1.0,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+
+                for (let i = 0; i < 14; i++) {
+                    this.sparkles.push({
+                        x: gb.x + (Math.random() - 0.5) * 44 * s,
+                        y: gb.y - (20 + Math.random() * 48) * s,
                         vx: (Math.random() - 0.5) * 32 * s,
                         vy: -(15 + Math.random() * 28) * s,
                         size: (2 + Math.random() * 2.5) * s,
@@ -1009,6 +1114,41 @@
                             if (typeof this.dog.stepCallback === 'function') {
                                 this.dog.stepCallback();
                             }
+                        }
+                    }
+                }
+
+                // 광복이 상태 업데이트
+                if (this.gwangbok) {
+                    const gb = this.gwangbok;
+                    gb.happyBoost = Math.max(0.25, gb.happyBoost - 0.004);
+                    gb.earTwitch = Math.max(0, gb.earTwitch - 0.025);
+                    gb.barkPulse = Math.max(0, gb.barkPulse - 0.042);
+                    if (gb.barkTimer > 0) {
+                        gb.barkTimer = Math.max(0, gb.barkTimer - 0.016);
+                    }
+
+                    gb.blinkTimer -= 0.016;
+                    if (gb.blinkTimer <= 0) {
+                        gb.isBlinking = !gb.isBlinking;
+                        gb.blinkTimer = gb.isBlinking ? 0.14 : (2.4 + Math.random() * 3.0);
+                    }
+                    if (gb.isMoving) {
+                        const dx = gb.targetX - gb.x;
+                        const dy = gb.targetY - gb.y;
+                        const dist = Math.hypot(dx, dy);
+                        const speed = 92 * this.scale * 0.016;
+                        if (dist <= speed || dist < 1.5) {
+                            gb.x = gb.targetX;
+                            gb.y = gb.targetY;
+                            gb.isMoving = false;
+                            gb.facingDir = (this.chimineaX >= gb.x) ? 1 : -1;
+                            gb.happyBoost = 0.68;
+                        } else {
+                            gb.x += (dx / dist) * speed;
+                            gb.y += (dy / dist) * speed;
+                            gb.facingDir = dx >= 0 ? 1 : -1;
+                            gb.walkCycle += 0.2;
                         }
                     }
                 }
@@ -1166,16 +1306,19 @@
                 this._drawChimneySmoke(ctx);
 
                 const dogIsBehindChiminea = this.dog.y < this.chimineaBaseY + 6 * this.scale;
-                if (dogIsBehindChiminea) {
-                    this._drawYardDog(ctx);
-                    this._drawChimineaWithFire(ctx);
-                } else {
-                    this._drawChimineaWithFire(ctx);
-                    this._drawYardDog(ctx);
-                }
+                const gbIsBehindChiminea = this.gwangbok && this.gwangbok.y < this.chimineaBaseY + 6 * this.scale;
+
+                if (dogIsBehindChiminea) this._drawYardDog(ctx);
+                if (gbIsBehindChiminea) this._drawGwangbokDog(ctx);
+
+                this._drawChimineaWithFire(ctx);
+
+                if (!dogIsBehindChiminea) this._drawYardDog(ctx);
+                if (!gbIsBehindChiminea) this._drawGwangbokDog(ctx);
 
                 this._drawIncomingLogs(ctx);
                 this._drawDogNameTag(ctx);
+                this._drawGwangbokNameTag(ctx);
 
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
@@ -1251,11 +1394,9 @@
 
                 ctx.save();
 
-                // 좌측 창고/부속 건물 실루엣
                 ctx.fillStyle = isDay ? '#7f786e' : '#1b1d20';
                 ctx.fillRect(w * 0.01, horizonY - 96 * s, w * 0.19, 96 * s);
 
-                // 메인 벽돌집 외벽 영역
                 const houseX = w * 0.20;
                 const houseW = w * 0.78;
                 const houseH = 132 * s;
@@ -1264,7 +1405,6 @@
                 ctx.fillStyle = isDay ? '#b86348' : '#582e22';
                 ctx.fillRect(houseX, houseY, houseW, houseH);
 
-                // 개별 벽돌 패턴 및 줄눈 디테일
                 const brickW = Math.max(10, 16 * s);
                 const brickH = Math.max(5, 7.5 * s);
                 let rowIdx = 0;
@@ -1286,7 +1426,6 @@
                     rowIdx++;
                 }
 
-                // 처마 끝 전통 문양 띠와 지붕 처마선
                 ctx.fillStyle = isDay ? '#262930' : '#111317';
                 ctx.fillRect(houseX - 6 * s, houseY - 9 * s, houseW + 12 * s, 11 * s);
                 ctx.fillStyle = isDay ? 'rgba(226, 232, 240, 0.35)' : 'rgba(203, 213, 225, 0.22)';
@@ -1296,7 +1435,6 @@
                     ctx.fill();
                 }
 
-                // 좌측 현관문(밝은 알루미늄/화이트 가로살 현관문 + 옆쪽 작은 창)
                 const doorX = houseX + w * 0.05;
                 const doorW = 68 * s;
                 const doorH = 92 * s;
@@ -1305,7 +1443,6 @@
                 ctx.fillStyle = '#d4d8dd';
                 ctx.fillRect(doorX - 3 * s, doorY - 3 * s, doorW + 6 * s, doorH + 3 * s);
 
-                // 옆쪽 세로 사각 창 패널
                 ctx.fillStyle = '#e5e7eb';
                 ctx.fillRect(doorX + 2 * s, doorY + 2 * s, 14 * s, doorH - 4 * s);
                 ctx.fillStyle = isDay ? '#64748b' : '#334155';
@@ -1313,7 +1450,6 @@
                     ctx.fillRect(doorX + 5 * s, sy, 8 * s, 7 * s);
                 }
 
-                // 주 현관문 가로 루버 패널
                 const mainDoorX = doorX + 18 * s;
                 const mainDoorW = doorW - 20 * s;
                 ctx.fillStyle = '#eceff3';
@@ -1327,7 +1463,6 @@
                     ctx.stroke();
                 }
 
-                // 현관 앞 노란 타일 계단 단차
                 const stepW = doorW + 34 * s;
                 const stepX = doorX - 18 * s;
                 for (let st = 0; st < 3; st++) {
@@ -1338,7 +1473,6 @@
                     ctx.fillRect(stepX - st * 5 * s, sy + 4.5 * s, stepW + st * 10 * s, 2 * s);
                 }
 
-                // 우측 격자 창문 2개
                 const drawBrickWindow = (wx, wy, ww, wh, blueAccent) => {
                     ctx.fillStyle = '#cbd5e1';
                     ctx.fillRect(wx - 2.5 * s, wy - 2.5 * s, ww + 5 * s, wh + 5 * s);
@@ -1359,7 +1493,6 @@
                 drawBrickWindow(houseX + w * 0.24, houseY + 26 * s, 54 * s, 44 * s, false);
                 drawBrickWindow(houseX + w * 0.36, houseY + 28 * s, 48 * s, 40 * s, true);
 
-                // 창문 아래 화분과 초록 피크닉 테이블
                 const potX = houseX + w * 0.25;
                 const potY = horizonY + 4 * s;
                 ctx.fillStyle = isDay ? '#9a3412' : '#5c2312';
@@ -1476,7 +1609,6 @@
                     ctx.stroke();
                 }
 
-                // 좌측 캐노피 지주 기둥만 유지(우측 기둥 제거)
                 ctx.strokeStyle = this.timeOfDay === 'night' ? '#252932' : '#475569';
                 ctx.lineWidth = 5 * s;
                 ctx.beginPath();
@@ -1543,7 +1675,6 @@
 
                 ctx.save();
 
-                // 3개의 주철 다리
                 ctx.fillStyle = '#1b1d21';
                 ctx.beginPath();
                 ctx.moveTo(cx - 46 * s, by - 14 * s);
@@ -1569,7 +1700,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 오른쪽 그물망 문짝
                 ctx.save();
                 ctx.translate(cx + 56 * s, by - 55 * s);
                 ctx.fillStyle = '#252930';
@@ -1594,7 +1724,6 @@
                 }
                 ctx.restore();
 
-                // 원뿔형 주철 몸통 외곽
                 const bodyGrad = ctx.createLinearGradient(cx - 65 * s, by - 160 * s, cx + 65 * s, by);
                 bodyGrad.addColorStop(0, '#2a2e35');
                 bodyGrad.addColorStop(0.45, '#1e2126');
@@ -1618,7 +1747,6 @@
                 ctx.lineTo(cx + 20 * s, by - 196 * s);
                 ctx.stroke();
 
-                // 사다리꼴 화구 내부
                 const mouthTopY = by - 102 * s;
                 const mouthBotY = by - 22 * s;
                 ctx.save();
@@ -1704,8 +1832,6 @@
 
             /**
              * 첨부 이미지(방울이.png) 스타일의 반려견 '방울이' 렌더링
-             * - 멈춰 있을 때: 단정히 앉아 있는 자세(흰 배 타원 무늬, 나란히 앉은 앞발)
-             * - 걸어다닐 때: 네 발로 교차 보행하는 걷기 자세(뒷다리·앞다리, 흰 발끝)
              */
             _drawYardDog(ctx) {
                 const d = this.dog;
@@ -1718,7 +1844,6 @@
                 ctx.save();
                 ctx.translate(d.x, d.y - hop);
 
-                // 바닥 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
                 ctx.beginPath();
                 ctx.ellipse(0, 5 * s, (isWalking ? 31 : 27) * s, 7.5 * s, 0, 0, Math.PI * 2);
@@ -1726,7 +1851,6 @@
 
                 ctx.scale(d.facingDir, 1);
 
-                // 꼬리 (끝이 살짝 밝은 적갈색 꼬리)
                 ctx.save();
                 ctx.translate((isWalking ? -22 : -17) * s, (isWalking ? -22 : -15) * s);
                 ctx.rotate((isWalking ? -0.45 : -0.22) + wag);
@@ -1741,7 +1865,6 @@
                 ctx.restore();
 
                 if (isWalking) {
-                    // 네 발로 걷는 자세 (뒷다리 2개 + 앞다리 2개 교차 스윙)
                     const swingA = Math.sin(d.walkCycle) * 7.5 * s;
                     const liftA = Math.max(0, Math.cos(d.walkCycle)) * 4.5 * s;
                     const swingB = Math.sin(d.walkCycle + Math.PI) * 7.5 * s;
@@ -1764,11 +1887,9 @@
                         ctx.restore();
                     };
 
-                    // 안쪽/멀리 있는 다리 먼저 그림
                     drawWalkLeg(-13 * s, swingB, liftB, true, true);
                     drawWalkLeg(11 * s, swingA, liftA, false, true);
 
-                    // 가로로 길어진 걷는 몸통
                     const walkBodyGrad = ctx.createLinearGradient(-22 * s, -30 * s, 20 * s, -9 * s);
                     walkBodyGrad.addColorStop(0, '#b85c24');
                     walkBodyGrad.addColorStop(1, '#d37738');
@@ -1777,23 +1898,19 @@
                     ctx.roundRect(-22 * s, -29 * s, 42 * s, 19 * s, 9.5 * s);
                     ctx.fill();
 
-                    // 아랫배/가슴 흰 털 포인트
                     ctx.fillStyle = '#f6f1ea';
                     ctx.beginPath();
                     ctx.ellipse(8 * s, -15 * s, 7.5 * s, 5.5 * s, 0.1, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 바깥쪽/가까운 다리 그림
                     drawWalkLeg(-11 * s, swingA, liftA, true, false);
                     drawWalkLeg(13 * s, swingB, liftB, false, false);
                 } else {
-                    // 앉은 엉덩이/뒷다리 실루엣
                     ctx.fillStyle = '#a6501d';
                     ctx.beginPath();
                     ctx.ellipse(-9 * s, -11 * s, 12 * s, 13 * s, -0.2, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 몸통 (단정한 사다리꼴/라운드 실루엣)
                     const bodyGrad = ctx.createLinearGradient(-16 * s, -36 * s, 16 * s, -4 * s);
                     bodyGrad.addColorStop(0, '#b85c24');
                     bodyGrad.addColorStop(1, '#d37738');
@@ -1802,13 +1919,11 @@
                     ctx.roundRect(-15 * s, -35 * s, 30 * s, 31 * s, [11 * s, 11 * s, 6 * s, 6 * s]);
                     ctx.fill();
 
-                    // 배 중앙의 부드러운 흰색 타원 무늬
                     ctx.fillStyle = '#f6f1ea';
                     ctx.beginPath();
                     ctx.ellipse(2 * s, -19 * s, 8.5 * s, 11.5 * s, 0.04, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 나란히 앉은 두 앞다리 & 흰색 발끝
                     const drawFrontLeg = (lx) => {
                         ctx.fillStyle = '#c86c30';
                         ctx.beginPath();
@@ -1825,12 +1940,10 @@
                     drawFrontLeg(7.5 * s);
                 }
 
-                // 머리 (살짝 갸웃한 귀여운 각도, 걸을 때는 앞으로 살짝 내밀어 이동)
                 ctx.save();
                 ctx.translate((isWalking ? 15 : 2) * s, (isWalking ? -35 : -47) * s);
                 ctx.rotate(headTilt);
 
-                // 양쪽 귀 (위쪽으로 쫑긋 솟은 삼각형 귀)
                 ctx.fillStyle = '#c2662b';
                 ctx.beginPath();
                 ctx.moveTo(-14 * s, -7 * s);
@@ -1846,7 +1959,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 머리 본체
                 const headGrad = ctx.createLinearGradient(0, -15 * s, 0, 14 * s);
                 headGrad.addColorStop(0, '#cf7235');
                 headGrad.addColorStop(1, '#b85c24');
@@ -1855,20 +1967,17 @@
                 ctx.ellipse(0, 0, 17 * s, 14.5 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 눈썹 위 하얀 콩알 무늬
                 ctx.fillStyle = '#fffdf9';
                 ctx.beginPath();
                 ctx.ellipse(-5.5 * s, -7.2 * s, 2.2 * s, 1.8 * s, -0.1, 0, Math.PI * 2);
                 ctx.ellipse(5.5 * s, -7.2 * s, 2.2 * s, 1.8 * s, 0.1, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 하얀 볼·주둥이 영역
                 ctx.fillStyle = '#faf6f0';
                 ctx.beginPath();
                 ctx.ellipse(0, 5.5 * s, 12.5 * s, 7.2 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 눈 (미소 짓는 아치형 눈 또는 깜빡임)
                 ctx.strokeStyle = '#181512';
                 ctx.lineWidth = 2.2 * s;
                 ctx.lineCap = 'round';
@@ -1889,11 +1998,216 @@
                     ctx.stroke();
                 }
 
-                // 까만 코
                 ctx.fillStyle = '#141210';
                 ctx.beginPath();
                 ctx.ellipse(0, 3.8 * s, 3.6 * s, 2.6 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
+
+                ctx.restore();
+                ctx.restore();
+            }
+
+            /**
+             * 첨부 이미지(26968.jpg) 스타일의 반려견 '광복이' 렌더링 + 짖는 표정 반영
+             */
+            _drawGwangbokDog(ctx) {
+                const gb = this.gwangbok;
+                if (!gb) return;
+                const s = this.scale * 1.12;
+                const isWalking = Boolean(gb.isMoving);
+                const isBarking = gb.barkPulse > 0.12;
+                const hop = (isWalking ? Math.abs(Math.sin(gb.walkCycle)) * 3.5 * s : 0) + (isBarking ? Math.abs(Math.sin(this.time * 22)) * 2.5 * s : 0);
+                const wag = Math.sin(this.time * (isBarking || gb.happyBoost > 0.6 ? 18 : 5.5)) * (isBarking || gb.happyBoost > 0.6 ? 0.34 : 0.12);
+                const headTilt = (isWalking ? Math.sin(gb.walkCycle * 0.5) * 0.04 : -0.04) + (gb.earTwitch * 0.09) + (isBarking ? Math.sin(this.time * 24) * 0.06 : 0);
+
+                ctx.save();
+                ctx.translate(gb.x, gb.y - hop);
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                ctx.beginPath();
+                ctx.ellipse(0, 5 * s, (isWalking ? 30 : 26) * s, 7.2 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.scale(gb.facingDir, 1);
+
+                ctx.save();
+                ctx.translate((isWalking ? -21 : -16) * s, (isWalking ? -21 : -14) * s);
+                ctx.rotate((isWalking ? -0.4 : -0.25) + wag);
+                const tailGrad = ctx.createLinearGradient(0, 0, -22 * s, 0);
+                tailGrad.addColorStop(0, '#d8aa72');
+                tailGrad.addColorStop(1, '#f4e2c6');
+                ctx.fillStyle = tailGrad;
+                ctx.beginPath();
+                ctx.ellipse(-11 * s, 0, 13 * s, 6.2 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                if (isWalking) {
+                    const swingA = Math.sin(gb.walkCycle) * 7 * s;
+                    const liftA = Math.max(0, Math.cos(gb.walkCycle)) * 4 * s;
+                    const swingB = Math.sin(gb.walkCycle + Math.PI) * 7 * s;
+                    const liftB = Math.max(0, Math.cos(gb.walkCycle + Math.PI)) * 4 * s;
+
+                    const drawGbLeg = (baseX, swingX, liftY, darkTone) => {
+                        ctx.save();
+                        ctx.translate(baseX + swingX, -14.5 * s - liftY);
+                        ctx.rotate(swingX * 0.035);
+                        ctx.fillStyle = darkTone ? '#c99a63' : '#e4bc88';
+                        ctx.beginPath();
+                        ctx.roundRect(-4 * s, 0, 8 * s, 15.5 * s, 4 * s);
+                        ctx.fill();
+                        ctx.fillStyle = '#faf6f0';
+                        ctx.beginPath();
+                        ctx.ellipse(0.5 * s, 15.5 * s, 4.8 * s, 3.4 * s, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    };
+
+                    drawGbLeg(-12 * s, swingB, liftB, true);
+                    drawGbLeg(10 * s, swingA, liftA, true);
+
+                    const bodyGrad = ctx.createLinearGradient(-20 * s, -29 * s, 19 * s, -9 * s);
+                    bodyGrad.addColorStop(0, '#d7aa72');
+                    bodyGrad.addColorStop(1, '#ecc794');
+                    ctx.fillStyle = bodyGrad;
+                    ctx.beginPath();
+                    ctx.roundRect(-21 * s, -28 * s, 40 * s, 18.5 * s, 9 * s);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fbf7f1';
+                    ctx.beginPath();
+                    ctx.ellipse(8 * s, -15 * s, 7 * s, 5.5 * s, 0.1, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    drawGbLeg(-10 * s, swingA, liftA, false);
+                    drawGbLeg(12 * s, swingB, liftB, false);
+                } else {
+                    ctx.fillStyle = '#cfa069';
+                    ctx.beginPath();
+                    ctx.ellipse(-9 * s, -11 * s, 11.5 * s, 12.5 * s, -0.2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const bodyGrad = ctx.createLinearGradient(-15 * s, -35 * s, 15 * s, -4 * s);
+                    bodyGrad.addColorStop(0, '#d7aa72');
+                    bodyGrad.addColorStop(1, '#ecc794');
+                    ctx.fillStyle = bodyGrad;
+                    ctx.beginPath();
+                    ctx.roundRect(-14.5 * s, -34 * s, 29 * s, 30 * s, [11 * s, 11 * s, 6 * s, 6 * s]);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fbf7f1';
+                    ctx.beginPath();
+                    ctx.ellipse(2 * s, -19 * s, 8 * s, 11 * s, 0.03, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const drawFrontLeg = (lx) => {
+                        ctx.fillStyle = '#e4bc88';
+                        ctx.beginPath();
+                        ctx.roundRect(lx, -17 * s, 8.2 * s, 18 * s, 4 * s);
+                        ctx.fill();
+                        ctx.fillStyle = '#faf6f0';
+                        ctx.beginPath();
+                        ctx.ellipse(lx + 4.1 * s, 1.5 * s, 4.9 * s, 3.6 * s, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    };
+
+                    drawFrontLeg(-2 * s);
+                    drawFrontLeg(7.2 * s);
+                }
+
+                // 머리
+                ctx.save();
+                ctx.translate((isWalking ? 14 : 2) * s, (isWalking ? -34 : -46) * s);
+                ctx.rotate(headTilt);
+
+                // 귀 (짖을 때 살짝 위로 세워지는 반응)
+                const earLift = isBarking ? -4.5 * s : 0;
+                ctx.fillStyle = '#cfa069';
+                ctx.beginPath();
+                ctx.moveTo(-14 * s, -5 * s);
+                ctx.lineTo(-20 * s, (-11 + earLift) * s);
+                ctx.lineTo(-12 * s, -13 * s);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.moveTo(14 * s, -5 * s);
+                ctx.lineTo(20 * s, (-11 + earLift) * s);
+                ctx.lineTo(12 * s, -13 * s);
+                ctx.closePath();
+                ctx.fill();
+
+                const headGrad = ctx.createLinearGradient(0, -15 * s, 0, 14 * s);
+                headGrad.addColorStop(0, '#ecc794');
+                headGrad.addColorStop(1, '#d7aa72');
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 16.5 * s, 14 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fbf7f1';
+                ctx.beginPath();
+                ctx.ellipse(-5.8 * s, -2.5 * s, 4.2 * s, 3.2 * s, 0, 0, Math.PI * 2);
+                ctx.ellipse(5.8 * s, -2.5 * s, 4.2 * s, 3.2 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#24211f';
+                ctx.beginPath();
+                ctx.ellipse(0, 5.5 * s, 8.2 * s, 5.8 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 눈 (짖을 때 힘찬 눈빛 강조)
+                ctx.fillStyle = '#141210';
+                if (gb.isBlinking) {
+                    ctx.strokeStyle = '#141210';
+                    ctx.lineWidth = 2 * s;
+                    ctx.beginPath();
+                    ctx.moveTo(-7.5 * s, -2.5 * s);
+                    ctx.lineTo(-3.8 * s, -2.5 * s);
+                    ctx.moveTo(3.8 * s, -2.5 * s);
+                    ctx.lineTo(7.5 * s, -2.5 * s);
+                    ctx.stroke();
+                } else {
+                    const eyeR = isBarking ? 2.8 * s : 2.4 * s;
+                    ctx.beginPath();
+                    ctx.arc(-5.6 * s, -2.5 * s, eyeR, 0, Math.PI * 2);
+                    ctx.arc(5.6 * s, -2.5 * s, eyeR, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (isBarking) {
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(-6.3 * s, -3.2 * s, 0.9 * s, 0, Math.PI * 2);
+                        ctx.arc(4.9 * s, -3.2 * s, 0.9 * s, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                // 까만 코와 짖는 입 모양
+                ctx.fillStyle = '#0f0e0d';
+                ctx.beginPath();
+                ctx.ellipse(0, 3.2 * s, 3.2 * s, 2.3 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (isBarking) {
+                    const openAmt = 0.65 + 0.35 * Math.abs(Math.sin(this.time * 24));
+                    ctx.fillStyle = '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 7.2 * s, 4.4 * s, 3.8 * s * openAmt, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fda4af';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 8.6 * s, 2.4 * s, 1.5 * s * openAmt, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.strokeStyle = '#d6d3d1';
+                    ctx.lineWidth = 1.6 * s;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.arc(0, 5.2 * s, 4.6 * s, 0.2 * Math.PI, 0.8 * Math.PI);
+                    ctx.stroke();
+                }
 
                 ctx.restore();
                 ctx.restore();
@@ -1939,7 +2253,6 @@
                 const boxW = Math.max(66 * s, metrics.width + padX * 2);
                 const boxH = 26 * s;
 
-                // 머리 위 은은한 황금빛 후광
                 const aura = ctx.createRadialGradient(tagX, tagY, 4 * s, tagX, tagY, boxW * 0.95);
                 aura.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
                 aura.addColorStop(0.6, 'rgba(217, 119, 6, 0.14)');
@@ -1949,7 +2262,6 @@
                 ctx.ellipse(tagX, tagY, boxW * 0.95, boxH * 1.15, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 어두운 갈색 캡슐 배경과 황금빛 테두리
                 ctx.fillStyle = 'rgba(28, 22, 13, 0.92)';
                 ctx.strokeStyle = 'rgba(234, 179, 8, 0.85)';
                 ctx.lineWidth = 1.6 * s;
@@ -1962,6 +2274,72 @@
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(text, tagX, tagY + 0.8 * s);
+                ctx.restore();
+            }
+
+            _drawGwangbokNameTag(ctx) {
+                if (!this.showDogName || !this.gwangbok) return;
+                const gb = this.gwangbok;
+                const s = this.scale * 1.12;
+                const topOffset = gb.isMoving ? 72 : 82;
+                const tagX = gb.x;
+                const tagY = gb.y - topOffset * s - (gb.happyBoost > 0.6 ? Math.abs(Math.sin(this.time * 12)) * 3 * s : 0);
+
+                ctx.save();
+                ctx.font = `700 ${Math.round(13.5 * s)}px "Noto Sans KR", "Inter", sans-serif`;
+                const text = gb.name;
+                const metrics = ctx.measureText(text);
+                const padX = 14 * s;
+                const boxW = Math.max(66 * s, metrics.width + padX * 2);
+                const boxH = 26 * s;
+
+                const aura = ctx.createRadialGradient(tagX, tagY, 4 * s, tagX, tagY, boxW * 0.95);
+                aura.addColorStop(0, 'rgba(253, 224, 71, 0.28)');
+                aura.addColorStop(0.6, 'rgba(245, 158, 11, 0.12)');
+                aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.ellipse(tagX, tagY, boxW * 0.95, boxH * 1.15, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(26, 23, 18, 0.92)';
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+                ctx.lineWidth = 1.6 * s;
+                ctx.beginPath();
+                ctx.roundRect(tagX - boxW * 0.5, tagY - boxH * 0.5, boxW, boxH, boxH * 0.5);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#fde68a';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, tagX, tagY + 0.8 * s);
+
+                // 광복이 '왈왈!' 말풍선 표시
+                if (gb.barkPulse > 0.12) {
+                    const barkScale = 0.85 + gb.barkPulse * 0.25;
+                    const bx = tagX + (boxW * 0.5 + 26 * s) * gb.facingDir;
+                    const by = tagY - 12 * s - Math.sin(this.time * 24) * 2 * s;
+                    const bw = 44 * s * barkScale;
+                    const bh = 22 * s * barkScale;
+
+                    ctx.save();
+                    ctx.translate(bx, by);
+                    ctx.globalAlpha = Math.min(1, gb.barkPulse * 1.2);
+                    ctx.fillStyle = 'rgba(255, 251, 235, 0.96)';
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 1.6 * s;
+                    ctx.beginPath();
+                    ctx.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, bh * 0.45);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#92400e';
+                    ctx.font = `800 ${Math.round(11.5 * s * barkScale)}px "Noto Sans KR", sans-serif`;
+                    ctx.fillText('왈왈!', 0, 0.6 * s);
+                    ctx.restore();
+                }
+
                 ctx.restore();
             }
 
@@ -2064,6 +2442,10 @@
                 soundEngine.playDogStepSound();
             };
 
+            renderer.gwangbok.barkCallback = () => {
+                soundEngine.playDogBarkSound(1.05);
+            };
+
             function animate() {
                 renderer.update();
                 renderer.draw();
@@ -2079,7 +2461,7 @@
                 '마당 바닥을 클릭해 방울이를 부르거나 화로를 터치해 불꽃을 피워보세요',
                 '장작 넣기 버튼을 누르면 새 장작이 포물선을 그리며 화구로 들어갑니다',
                 '상단에서 낮·밤 시간대와 맑음·눈·비 날씨를 바꿔보세요',
-                '목줄 없이 자유롭게 마당을 누비는 방울이를 쓰다듬어 주세요',
+                '목줄 없이 자유롭게 마당을 누비는 방울이와 광복이를 쓰다듬어 주세요',
                 '잠시 숨을 고르고, 붉게 피어오르는 불꽃의 온기에 마음을 맡겨보세요'
             ];
             let quoteIndex = 0;
@@ -2270,7 +2652,14 @@
                 if (renderer.isPointOnDog(clickX, clickY)) {
                     renderer.petDog();
                     soundEngine.playDogHappyChime();
-                    showZenMessage('방울이가 꼬리를 흔들며 반갑게 웃고 있습니다.');
+                    showZenMessage('방울이가 꼬리를 흔들며 따뜻하게 반깁니다.');
+                    return;
+                }
+
+                if (renderer.isPointOnGwangbok(clickX, clickY)) {
+                    renderer.petGwangbok();
+                    soundEngine.playDogHappyChime();
+                    showZenMessage('광복이가 "왈왈!" 짖으며 힘차게 반깁니다.');
                     return;
                 }
 
