@@ -300,6 +300,11 @@
                 <span>병아리 모이주기</span>
             </button>
 
+            <button id="walkGwangbokBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
+                <span>🐾</span>
+                <span id="walkGwangbokLabel">광복이 산책</span>
+            </button>
+
             <button id="toggleLightsBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-white/10 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>💡</span>
                 <span id="lightsBtnLabel">알전구 끄기</span>
@@ -836,8 +841,18 @@
                     stepCallback: null,
                     barkTimer: 0,
                     barkPulse: 0,
-                    barkCallback: null
+                    barkCallback: null,
+                    isWalkingTour: false,
+                    tourIndex: 0
                 };
+
+                this.gwangbokWalkRoute = [
+                    { rx: 0.74, ry: 0.72 },
+                    { rx: 0.36, ry: 0.68 },
+                    { rx: 0.22, ry: 0.84 },
+                    { rx: 0.65, ry: 0.86 }
+                ];
+                this.onGwangbokTourChangeCallback = null;
 
                 // 앞마당 복슬복슬한 흰 병아리 3마리 (모이를 줄 때마다 닭으로 성장)
                 this.chicks = [0.38, 0.44, 0.66].map((rx, idx) => {
@@ -1119,6 +1134,56 @@
                 if (typeof gb.barkCallback === 'function') {
                     gb.barkCallback();
                 }
+            }
+
+            /**
+             * 광복이 앞마당 산책 코스 시작 및 토글
+             */
+            toggleGwangbokWalk() {
+                if (!this.gwangbok) return false;
+                const gb = this.gwangbok;
+
+                if (gb.isWalkingTour) {
+                    gb.isWalkingTour = false;
+                    gb.isMoving = false;
+                    gb.targetX = gb.x;
+                    gb.targetY = gb.y;
+                    gb.facingDir = (this.chimineaX >= gb.x) ? 1 : -1;
+                    if (typeof this.onGwangbokTourChangeCallback === 'function') {
+                        this.onGwangbokTourChangeCallback(false);
+                    }
+                    return false;
+                }
+
+                gb.isWalkingTour = true;
+                gb.tourIndex = 0;
+                gb.happyBoost = 0.85;
+                gb.earTwitch = 1.0;
+                this.triggerGwangbokBark();
+                this._moveGwangbokToRoutePoint(0);
+
+                if (typeof this.onGwangbokTourChangeCallback === 'function') {
+                    this.onGwangbokTourChangeCallback(true);
+                }
+                return true;
+            }
+
+            _moveGwangbokToRoutePoint(idx) {
+                if (!this.gwangbok || !this.gwangbokWalkRoute || !this.gwangbokWalkRoute.length) return;
+                const pt = this.gwangbokWalkRoute[idx % this.gwangbokWalkRoute.length];
+                const clamped = this._clampToYardFloor(this.width * pt.rx, this.height * pt.ry);
+                this.gwangbok.targetX = clamped.x;
+                this.gwangbok.targetY = clamped.y;
+                this.gwangbok.isMoving = true;
+                this.gwangbok.earTwitch = 1.0;
+
+                this.moveMarkers.push({
+                    x: clamped.x,
+                    y: clamped.y,
+                    radius: 4 * this.scale,
+                    maxRadius: 24 * this.scale,
+                    alpha: 0.75
+                });
             }
 
             moveDogTo(x, y) {
@@ -1557,7 +1622,7 @@
                         const gdx = gb.targetX - gb.x;
                         const gdy = gb.targetY - gb.y;
                         const gdist = Math.hypot(gdx, gdy);
-                        const gspeed = 98 * this.scale * 0.016;
+                        const gspeed = (gb.isWalkingTour ? 88 : 98) * this.scale * 0.016;
 
                         if (gdist <= gspeed || gdist < 1.5) {
                             gb.x = gb.targetX;
@@ -1565,11 +1630,32 @@
                             gb.isMoving = false;
                             gb.facingDir = (this.chimineaX >= gb.x) ? 1 : -1;
                             gb.happyBoost = 0.65;
+
+                            if (gb.isWalkingTour) {
+                                gb.tourIndex = (gb.tourIndex + 1) % this.gwangbokWalkRoute.length;
+                                if (gb.tourIndex === 0) {
+                                    gb.isWalkingTour = false;
+                                    this.triggerGwangbokBark();
+                                    if (typeof this.onGwangbokTourChangeCallback === 'function') {
+                                        this.onGwangbokTourChangeCallback(false);
+                                    }
+                                } else {
+                                    this._moveGwangbokToRoutePoint(gb.tourIndex);
+                                }
+                            }
                         } else {
                             gb.x += (gdx / gdist) * gspeed;
                             gb.y += (gdy / gdist) * gspeed;
                             gb.facingDir = gdx >= 0 ? 1 : -1;
                             gb.walkCycle += 0.24;
+
+                            gb.stepSoundTimer -= 0.016;
+                            if (gb.stepSoundTimer <= 0) {
+                                gb.stepSoundTimer = 0.29;
+                                if (typeof gb.stepCallback === 'function') {
+                                    gb.stepCallback();
+                                }
+                            }
                         }
                     }
                 }
@@ -3831,7 +3917,7 @@
                         const ry = rd.y * h;
                         ctx.beginPath();
                         ctx.moveTo(rx, ry);
-                        ctx.lineTo(rx + rd.vx * 1.6, ry + rd.len);
+                        ctx.lineTo(rx + rd.vx * 1.4 * this.scale, ry + rd.len * this.scale);
                         ctx.stroke();
                     }
                     ctx.restore();
@@ -3841,8 +3927,8 @@
                         const sx = sf.x * w;
                         const sy = sf.y * h;
                         ctx.fillStyle = this.timeOfDay === 'night'
-                            ? 'rgba(248, 250, 252, 0.78)'
-                            : 'rgba(255, 255, 255, 0.9)';
+                            ? 'rgba(241, 245, 249, 0.78)'
+                            : 'rgba(255, 255, 255, 0.88)';
                         ctx.beginPath();
                         ctx.arc(sx, sy, sf.r * this.scale, 0, Math.PI * 2);
                         ctx.fill();
@@ -3853,14 +3939,14 @@
         }
 
         /**
-         * 3. UI 및 인터랙션 컨트롤러
+         * 3. UI 및 사운드·캔버스 컨트롤러 초기화
          */
         window.addEventListener('DOMContentLoaded', () => {
             const canvas = document.getElementById('fireCanvas');
             if (!canvas) return;
 
-            const renderer = new HomeYardFireRenderer(canvas);
             const soundEngine = new YardSoundEngine();
+            const renderer = new HomeYardFireRenderer(canvas);
 
             renderer.onLogLandedCallback = () => {
                 soundEngine.playWoodLandingThud();
@@ -3870,9 +3956,48 @@
                 soundEngine.playDogStepSound();
             };
 
+            renderer.gwangbok.stepCallback = () => {
+                soundEngine.playDogStepSound();
+            };
+
             renderer.gwangbok.barkCallback = () => {
                 soundEngine.playDogBarkSound(1.05);
             };
+
+            const walkGwangbokBtn = document.getElementById('walkGwangbokBtn');
+            const walkGwangbokLabel = document.getElementById('walkGwangbokLabel');
+
+            function syncWalkGwangbokUI(walking) {
+                if (!walkGwangbokBtn || !walkGwangbokLabel) return;
+                if (walking) {
+                    walkGwangbokLabel.textContent = '산책 멈추기';
+                    walkGwangbokBtn.classList.add('bg-amber-500/35', 'border-amber-300', 'text-amber-100');
+                    walkGwangbokBtn.classList.remove('bg-amber-500/15', 'border-amber-400/35', 'text-amber-200');
+                } else {
+                    walkGwangbokLabel.textContent = '광복이 산책';
+                    walkGwangbokBtn.classList.remove('bg-amber-500/35', 'border-amber-300', 'text-amber-100');
+                    walkGwangbokBtn.classList.add('bg-amber-500/15', 'border-amber-400/35', 'text-amber-200');
+                }
+            }
+
+            renderer.onGwangbokTourChangeCallback = (walking) => {
+                syncWalkGwangbokUI(walking);
+                if (!walking) {
+                    showZenMessage('광복이가 앞마당 산책을 마치고 자리로 돌아왔어요!');
+                }
+            };
+
+            walkGwangbokBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeAllSubPanels();
+                const walking = renderer.toggleGwangbokWalk();
+                syncWalkGwangbokUI(walking);
+                showZenMessage(
+                    walking
+                        ? '광복이가 "멍멍!" 하며 앞마당 산책 코스를 따라 신나게 걸어갑니다!'
+                        : '광복이의 산책을 멈췄습니다.'
+                );
+            });
 
             const eggBasketSeparator = document.getElementById('eggBasketSeparator');
             const eggBasketBadge = document.getElementById('eggBasketBadge');
