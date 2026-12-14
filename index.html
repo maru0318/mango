@@ -777,6 +777,25 @@
                 this.chimineaX = this.width * 0.54;
                 this.chimineaBaseY = this.height * 0.78;
 
+                // 현관문 열림 상태 및 집 안에서 바라보는 말티즈 '봄이'
+                this.frontDoor = {
+                    isOpen: false,
+                    openAmount: 0,
+                    x: 0,
+                    y: 0,
+                    w: 0,
+                    h: 0
+                };
+                this.bomi = {
+                    name: '봄이',
+                    happyBoost: 0.4,
+                    blinkTimer: 2.6,
+                    isBlinking: false,
+                    headTilt: 0,
+                    x: 0,
+                    y: 0
+                };
+
                 // 왼쪽 반려견 '방울이'
                 this.dog = {
                     name: '방울이',
@@ -1030,6 +1049,59 @@
                 const dx = Math.abs(x - this.gwangbok.x);
                 const dy = y - this.gwangbok.y;
                 return dx <= 54 * s && dy >= -92 * s && dy <= 20 * s;
+            }
+
+            isPointOnFrontDoor(x, y) {
+                const fd = this.frontDoor;
+                if (!fd || !fd.w) return false;
+                const pad = 8 * this.scale;
+                return x >= fd.x - pad && x <= fd.x + fd.w + pad && y >= fd.y - pad && y <= fd.y + fd.h + pad;
+            }
+
+            isPointOnBomi(x, y) {
+                if (!this.frontDoor || this.frontDoor.openAmount < 0.45) return false;
+                const s = this.scale;
+                const dx = Math.abs(x - this.bomi.x);
+                const dy = y - this.bomi.y;
+                return dx <= 28 * s && dy >= -48 * s && dy <= 16 * s;
+            }
+
+            toggleFrontDoor() {
+                this.frontDoor.isOpen = !this.frontDoor.isOpen;
+                if (this.frontDoor.isOpen) {
+                    this.bomi.happyBoost = 0.9;
+                    this.bomi.isBlinking = false;
+                }
+                return this.frontDoor.isOpen;
+            }
+
+            petBomi() {
+                if (!this.bomi) return;
+                this.bomi.happyBoost = 1.0;
+                this.bomi.isBlinking = false;
+                const s = this.scale;
+                for (let i = 0; i < 6; i++) {
+                    this.loveHearts.push({
+                        x: this.bomi.x + (Math.random() - 0.5) * 28 * s,
+                        y: this.bomi.y - (34 + Math.random() * 14) * s,
+                        vx: (Math.random() - 0.5) * 14 * s,
+                        vy: -(20 + Math.random() * 16) * s,
+                        size: (9 + Math.random() * 4) * s,
+                        alpha: 1.0,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+                for (let i = 0; i < 10; i++) {
+                    this.sparkles.push({
+                        x: this.bomi.x + (Math.random() - 0.5) * 32 * s,
+                        y: this.bomi.y - (14 + Math.random() * 32) * s,
+                        vx: (Math.random() - 0.5) * 24 * s,
+                        vy: -(12 + Math.random() * 20) * s,
+                        size: (1.8 + Math.random() * 2) * s,
+                        life: 0.75 + Math.random() * 0.45,
+                        alpha: 1.0
+                    });
+                }
             }
 
             triggerGwangbokBark() {
@@ -1398,6 +1470,21 @@
                 this.fireIntensity += (this.targetIntensity - this.fireIntensity) * 0.05;
                 this.dog.happyBoost = Math.max(0.25, this.dog.happyBoost - 0.004);
                 this.dog.earTwitch = Math.max(0, this.dog.earTwitch - 0.025);
+
+                // 현관문 열림 및 '봄이' 표정 애니메이션 업데이트
+                if (this.frontDoor) {
+                    const targetOpen = this.frontDoor.isOpen ? 1 : 0;
+                    this.frontDoor.openAmount += (targetOpen - this.frontDoor.openAmount) * 0.1;
+                }
+                if (this.bomi) {
+                    this.bomi.happyBoost = Math.max(0.3, this.bomi.happyBoost - 0.004);
+                    this.bomi.headTilt = Math.sin(this.time * 2.4) * 0.08;
+                    this.bomi.blinkTimer -= 0.016;
+                    if (this.bomi.blinkTimer <= 0) {
+                        this.bomi.isBlinking = !this.bomi.isBlinking;
+                        this.bomi.blinkTimer = this.bomi.isBlinking ? 0.14 : (2.3 + Math.random() * 2.6);
+                    }
+                }
 
                 this.dog.blinkTimer -= 0.016;
                 if (this.dog.blinkTimer <= 0) {
@@ -1928,15 +2015,98 @@
 
                 const mainDoorX = doorX + 18 * s;
                 const mainDoorW = doorW - 20 * s;
-                ctx.fillStyle = '#eceff3';
-                ctx.fillRect(mainDoorX, doorY + 2 * s, mainDoorW, doorH - 4 * s);
-                ctx.strokeStyle = '#9ca3af';
-                ctx.lineWidth = 1.4 * s;
-                for (let ly = doorY + 12 * s; ly < doorY + doorH - 10 * s; ly += 9 * s) {
+                const mainDoorY = doorY + 2 * s;
+                const mainDoorH = doorH - 4 * s;
+                const openAmt = this.frontDoor ? this.frontDoor.openAmount : 0;
+
+                if (this.frontDoor) {
+                    this.frontDoor.x = doorX;
+                    this.frontDoor.y = doorY;
+                    this.frontDoor.w = doorW;
+                    this.frontDoor.h = doorH;
+                }
+
+                // 현관문 안쪽 따뜻한 거실 배경 및 '봄이' 렌더링
+                if (openAmt > 0.02) {
+                    ctx.save();
                     ctx.beginPath();
-                    ctx.moveTo(mainDoorX + 5 * s, ly);
-                    ctx.lineTo(mainDoorX + mainDoorW - 5 * s, ly);
-                    ctx.stroke();
+                    ctx.rect(mainDoorX, mainDoorY, mainDoorW, mainDoorH);
+                    ctx.clip();
+
+                    const hallGrad = ctx.createLinearGradient(mainDoorX, mainDoorY, mainDoorX, mainDoorY + mainDoorH);
+                    hallGrad.addColorStop(0, '#5c3c22');
+                    hallGrad.addColorStop(0.55, '#925d32');
+                    hallGrad.addColorStop(1, '#c48952');
+                    ctx.fillStyle = hallGrad;
+                    ctx.fillRect(mainDoorX, mainDoorY, mainDoorW, mainDoorH);
+
+                    const lampGlow = ctx.createRadialGradient(
+                        mainDoorX + mainDoorW * 0.5,
+                        mainDoorY + mainDoorH * 0.35,
+                        2 * s,
+                        mainDoorX + mainDoorW * 0.5,
+                        mainDoorY + mainDoorH * 0.55,
+                        mainDoorW * 1.15
+                    );
+                    lampGlow.addColorStop(0, `rgba(254, 243, 199, ${0.88 * openAmt})`);
+                    lampGlow.addColorStop(0.6, `rgba(253, 186, 116, ${0.42 * openAmt})`);
+                    lampGlow.addColorStop(1, 'rgba(253, 186, 116, 0)');
+                    ctx.fillStyle = lampGlow;
+                    ctx.fillRect(mainDoorX, mainDoorY, mainDoorW, mainDoorH);
+
+                    // 현관 바닥 매트
+                    ctx.fillStyle = '#57534e';
+                    ctx.fillRect(mainDoorX, mainDoorY + mainDoorH - 12 * s, mainDoorW, 12 * s);
+
+                    // 문틈 너머 마당을 바라보는 말티즈 '봄이'
+                    const bomiX = mainDoorX + mainDoorW * 0.48;
+                    const bomiY = mainDoorY + mainDoorH - 7 * s;
+                    if (this.bomi) {
+                        this.bomi.x = bomiX;
+                        this.bomi.y = bomiY;
+                    }
+                    this._drawBomiAtDoor(ctx, bomiX, bomiY, s * 0.88);
+                    ctx.restore();
+
+                    // 열린 문틈에서 마당 계단으로 쏟아지는 따뜻한 실내 불빛
+                    const spillGrad = ctx.createLinearGradient(mainDoorX, mainDoorY + mainDoorH, mainDoorX, mainDoorY + mainDoorH + 28 * s);
+                    spillGrad.addColorStop(0, `rgba(254, 240, 138, ${(isDay ? 0.14 : 0.34) * openAmt})`);
+                    spillGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                    ctx.fillStyle = spillGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(mainDoorX, mainDoorY + mainDoorH);
+                    ctx.lineTo(mainDoorX + mainDoorW, mainDoorY + mainDoorH);
+                    ctx.lineTo(mainDoorX + mainDoorW + 14 * s, mainDoorY + mainDoorH + 26 * s);
+                    ctx.lineTo(mainDoorX - 14 * s, mainDoorY + mainDoorH + 26 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // 오른쪽 경첩 기준으로 안쪽으로 스르르 열리는 현관문 짝
+                const doorPanelW = Math.max(4 * s, mainDoorW * (1 - openAmt * 0.84));
+                const doorPanelX = mainDoorX + (mainDoorW - doorPanelW);
+                ctx.fillStyle = openAmt > 0.1 ? '#d1d5db' : '#eceff3';
+                ctx.fillRect(doorPanelX, mainDoorY, doorPanelW, mainDoorH);
+
+                if (doorPanelW > 8 * s) {
+                    ctx.strokeStyle = '#9ca3af';
+                    ctx.lineWidth = 1.4 * s;
+                    for (let ly = doorY + 12 * s; ly < doorY + doorH - 10 * s; ly += 9 * s) {
+                        ctx.beginPath();
+                        ctx.moveTo(doorPanelX + 3 * s, ly);
+                        ctx.lineTo(doorPanelX + doorPanelW - 3 * s, ly);
+                        ctx.stroke();
+                    }
+                    // 문손잡이
+                    ctx.fillStyle = '#4b5563';
+                    ctx.beginPath();
+                    ctx.arc(doorPanelX + 4.5 * s, mainDoorY + mainDoorH * 0.54, 2.2 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 문이 열렸을 때 '봄이' 이름표 표시
+                if (openAmt > 0.55 && this.showDogName && this.bomi) {
+                    this._drawBomiNameTag(ctx, this.bomi.x, mainDoorY - 12 * s, s);
                 }
 
                 const stepW = doorW + 34 * s;
@@ -1986,6 +2156,218 @@
                 // 집 옆 크리스마스 트리 렌더링
                 this._drawChristmasTree(ctx, w * 0.145, horizonY + 10 * s, s, isDay);
 
+                ctx.restore();
+            }
+
+            /**
+             * 현관문이 열렸을 때 집 안에서 마당을 바라보는 말티즈 '봄이' 렌더링
+             * (27522.jpg 기반: 복슬복슬한 하얀 말티즈, 노란 잔꽃 프릴 원피스, 연분홍 리본 하네스, 반달 눈웃음·분홍 혀)
+             */
+            _drawBomiAtDoor(ctx, bx, by, s) {
+                const bm = this.bomi;
+                if (!bm) return;
+                const happyBounce = bm.happyBoost > 0.65 ? Math.abs(Math.sin(this.time * 13)) * 2.2 * s : 0;
+                const tailWag = Math.sin(this.time * (bm.happyBoost > 0.65 ? 17 : 8)) * 0.35;
+
+                ctx.save();
+                ctx.translate(bx, by - happyBounce);
+
+                // 발밑 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+                ctx.beginPath();
+                ctx.ellipse(0, 2 * s, 16 * s, 4.5 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 뒤쪽 복슬복슬한 흰 꼬리
+                ctx.save();
+                ctx.translate(-11 * s, -15 * s);
+                ctx.rotate(-0.4 + tailWag);
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.ellipse(-4 * s, -4 * s, 4.5 * s, 7.5 * s, -0.25, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // 하얀 곱슬 다리 2쌍
+                const drawFluffyLeg = (lx) => {
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.roundRect(lx - 3.2 * s, -12 * s, 6.4 * s, 13 * s, 3.2 * s);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.ellipse(lx, 1.2 * s, 3.8 * s, 2.4 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                };
+                drawFluffyLeg(-6.2 * s);
+                drawFluffyLeg(6.2 * s);
+
+                // 노란 잔꽃무늬 크림 프릴 원피스 몸통
+                const dressGrad = ctx.createLinearGradient(0, -25 * s, 0, -7 * s);
+                dressGrad.addColorStop(0, '#fefce8');
+                dressGrad.addColorStop(1, '#fef9c3');
+                ctx.fillStyle = dressGrad;
+                ctx.beginPath();
+                ctx.moveTo(-10 * s, -24 * s);
+                ctx.lineTo(10 * s, -24 * s);
+                ctx.lineTo(13.5 * s, -8 * s);
+                ctx.quadraticCurveTo(0, -5.5 * s, -13.5 * s, -8 * s);
+                ctx.closePath();
+                ctx.fill();
+
+                // 원피스 치맛단 노란 파이핑
+                ctx.strokeStyle = '#eab308';
+                ctx.lineWidth = 1.3 * s;
+                ctx.beginPath();
+                ctx.moveTo(-13.2 * s, -8.4 * s);
+                ctx.quadraticCurveTo(0, -6 * s, 13.2 * s, -8.4 * s);
+                ctx.stroke();
+
+                // 원피스 위 노란 잔꽃 무늬 점들
+                const flowers = [
+                    { fx: -6, fy: -18 }, { fx: 5, fy: -19 },
+                    { fx: -8, fy: -12 }, { fx: 0, fy: -13 }, { fx: 7.5, fy: -12 }
+                ];
+                flowers.forEach((fl) => {
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(fl.fx * s, fl.fy * s, 1.35 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#a16207';
+                    ctx.beginPath();
+                    ctx.arc(fl.fx * s, fl.fy * s, 0.5 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // 어깨 프릴 날개 소매
+                ctx.fillStyle = '#fefce8';
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 1.0 * s;
+                ctx.beginPath();
+                ctx.ellipse(-11.2 * s, -20.5 * s, 4.2 * s, 2.8 * s, -0.45, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(11.2 * s, -20.5 * s, 4.2 * s, 2.8 * s, 0.45, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // 연분홍 하네스 스트랩 & 리본
+                ctx.strokeStyle = '#d8a4b1';
+                ctx.lineWidth = 2.2 * s;
+                ctx.beginPath();
+                ctx.moveTo(-8.5 * s, -21.5 * s);
+                ctx.quadraticCurveTo(0, -18 * s, 8.5 * s, -21.5 * s);
+                ctx.stroke();
+
+                // 가슴 중앙 베이지·연분홍 리본
+                ctx.fillStyle = '#d6bdb2';
+                ctx.beginPath();
+                ctx.moveTo(0, -19.2 * s);
+                ctx.lineTo(-3.6 * s, -21.2 * s);
+                ctx.lineTo(-3.6 * s, -17.2 * s);
+                ctx.closePath();
+                ctx.moveTo(0, -19.2 * s);
+                ctx.lineTo(3.6 * s, -21.2 * s);
+                ctx.lineTo(3.6 * s, -17.2 * s);
+                ctx.closePath();
+                ctx.fill();
+
+                // 말티즈 머리 (살짝 갸우뚱하며 마당을 바라봄)
+                ctx.save();
+                ctx.translate(0, -33.5 * s);
+                ctx.rotate(bm.headTilt);
+
+                // 양옆 복슬복슬하게 늘어진 말티즈 귀 털
+                ctx.fillStyle = '#f1f5f9';
+                ctx.beginPath();
+                ctx.ellipse(-11.5 * s, 1.5 * s, 5.2 * s, 9.2 * s, 0.22, 0, Math.PI * 2);
+                ctx.ellipse(11.5 * s, 1.5 * s, 5.2 * s, 9.2 * s, -0.22, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 둥글고 복슬복슬한 하얀 머리 본체
+                const headGrad = ctx.createRadialGradient(-2 * s, -3 * s, 2 * s, 0, 0, 14 * s);
+                headGrad.addColorStop(0, '#ffffff');
+                headGrad.addColorStop(0.8, '#f8fafc');
+                headGrad.addColorStop(1, '#e2e8f0');
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 12.6 * s, 11.2 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 정수리 보송보송한 잔털 포인트
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(-2 * s, -10.5 * s, 3.2 * s, 0, Math.PI * 2);
+                ctx.arc(2.2 * s, -10.2 * s, 3.0 * s, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 반달 모양으로 활짝 웃는 눈
+                if (bm.isBlinking || bm.happyBoost > 0.72) {
+                    ctx.strokeStyle = '#1e1b18';
+                    ctx.lineWidth = 1.8 * s;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.arc(-4.5 * s, -1.6 * s, 2.3 * s, 1.12 * Math.PI, 1.88 * Math.PI);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(4.5 * s, -1.6 * s, 2.3 * s, 1.12 * Math.PI, 1.88 * Math.PI);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = '#181512';
+                    ctx.beginPath();
+                    ctx.arc(-4.5 * s, -2.0 * s, 2.1 * s, 0, Math.PI * 2);
+                    ctx.arc(4.5 * s, -2.0 * s, 2.1 * s, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(-5.1 * s, -2.6 * s, 0.75 * s, 0, Math.PI * 2);
+                    ctx.arc(3.9 * s, -2.6 * s, 0.75 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 까만 동그란 코
+                ctx.fillStyle = '#141210';
+                ctx.beginPath();
+                ctx.ellipse(0, 1.8 * s, 2.6 * s, 2.0 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 활짝 벌린 입과 귀여운 분홍 혀
+                ctx.fillStyle = '#3f1d24';
+                ctx.beginPath();
+                ctx.arc(0, 4.2 * s, 3.1 * s, 0.08 * Math.PI, 0.92 * Math.PI);
+                ctx.fill();
+
+                ctx.fillStyle = '#fb7185';
+                ctx.beginPath();
+                ctx.ellipse(0, 6.2 * s, 2.1 * s, 2.3 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+                ctx.restore();
+            }
+
+            _drawBomiNameTag(ctx, tagX, tagY, s) {
+                ctx.save();
+                ctx.font = `700 ${Math.round(12 * s)}px "Noto Sans KR", "Inter", sans-serif`;
+                const text = this.bomi.name;
+                const metrics = ctx.measureText(text);
+                const boxW = Math.max(52 * s, metrics.width + 20 * s);
+                const boxH = 22 * s;
+
+                ctx.fillStyle = 'rgba(28, 22, 16, 0.9)';
+                ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+                ctx.lineWidth = 1.4 * s;
+                ctx.beginPath();
+                ctx.roundRect(tagX - boxW * 0.5, tagY - boxH * 0.5, boxW, boxH, boxH * 0.5);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#fef08a';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, tagX, tagY + 0.6 * s);
                 ctx.restore();
             }
 
@@ -3582,6 +3964,24 @@
                     soundEngine.playEggCollectSound();
                     updateEggBasketUI(renderer.eggBasketCount);
                     showZenMessage(`따끈한 하얀 달걀을 바구니에 담았습니다! (모은 달걀 ${renderer.eggBasketCount}개)`);
+                    return;
+                }
+
+                if (renderer.isPointOnBomi(clickX, clickY)) {
+                    renderer.petBomi();
+                    soundEngine.playDogHappyChime();
+                    showZenMessage('현관문 너머의 봄이가 반달 눈웃음을 지으며 반갑게 반깁니다!');
+                    return;
+                }
+
+                if (renderer.isPointOnFrontDoor(clickX, clickY)) {
+                    const opened = renderer.toggleFrontDoor();
+                    soundEngine.playDogHappyChime();
+                    showZenMessage(
+                        opened
+                            ? '현관문이 열리자 노란 꽃무늬 원피스를 입은 봄이가 마당을 빼꼼 바라봅니다!'
+                            : '현관문을 살며시 닫았습니다.'
+                    );
                     return;
                 }
 
