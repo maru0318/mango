@@ -789,7 +789,10 @@
                         scaleJitter: 0.94 + idx * 0.05,
                         feedCount: 0,
                         growthLevel: 0,      // 0: 병아리 -> 1: 성체 흰 닭
-                        targetGrowth: 0
+                        targetGrowth: 0,
+                        isFollowingDog: false,
+                        waitingForDogPass: false,
+                        followSlotIndex: idx
                     };
                 });
 
@@ -981,11 +984,62 @@
 
             moveDogTo(x, y) {
                 const clamped = this._clampToYardFloor(x, y);
+                const startDogX = this.dog.x;
+                const startDogY = this.dog.y;
+                const moveDx = clamped.x - startDogX;
+                const moveDy = clamped.y - startDogY;
+                const moveDist = Math.hypot(moveDx, moveDy);
+
                 this.dog.targetX = clamped.x;
                 this.dog.targetY = clamped.y;
                 this.dog.isMoving = true;
                 this.dog.earTwitch = 1.0;
                 this.triggerGwangbokBark();
+
+                // 방울이가 이동할 때: 진행 방향 앞쪽에 있는 병아리는 방울이가 지나갈 때까지 멈춰있다가 지나가면 따라다님
+                if (this.chicks && this.chicks.length) {
+                    const dirX = moveDist > 1 ? moveDx / moveDist : 1;
+                    const dirY = moveDist > 1 ? moveDy / moveDist : 0;
+                    const trailDirX = moveDx >= 0 ? -1 : 1;
+                    const trailOffsets = [
+                        { dx: trailDirX * 34, dy: -12 },
+                        { dx: trailDirX * 48, dy: 10 },
+                        { dx: trailDirX * 62, dy: -4 }
+                    ];
+
+                    this.chicks.forEach((ck, idx) => {
+                        const off = trailOffsets[idx % trailOffsets.length];
+                        const followPos = this._clampToYardFloor(
+                            clamped.x + off.dx * this.scale,
+                            clamped.y + off.dy * this.scale
+                        );
+
+                        const relX = ck.x - startDogX;
+                        const relY = ck.y - startDogY;
+                        const alongMove = relX * dirX + relY * dirY;
+                        const perpDist = Math.abs(-relX * dirY + relY * dirX);
+
+                        // 방울이 진행 방향 앞쪽(alongMove > 6px)에 병아리가 있으면 일단 가만히 대기
+                        const isAheadOfDog = moveDist > 8 && alongMove > 6 * this.scale && perpDist < 95 * this.scale;
+
+                        ck.followSlotIndex = idx;
+                        ck.targetX = followPos.x;
+                        ck.targetY = followPos.y;
+                        ck.eatingBurst = 0;
+
+                        if (isAheadOfDog) {
+                            ck.isMoving = false;
+                            ck.isFollowingDog = false;
+                            ck.waitingForDogPass = true;
+                            ck.waitTimer = 1.5;
+                        } else {
+                            ck.isMoving = true;
+                            ck.isFollowingDog = true;
+                            ck.waitingForDogPass = false;
+                            ck.waitTimer = 1.2 + idx * 0.25;
+                        }
+                    });
+                }
 
                 this.moveMarkers.push({
                     x: clamped.x,
@@ -1073,7 +1127,6 @@
                     this.height * (0.76 + Math.random() * 0.08)
                 );
 
-                // 모이 알갱이 생성
                 for (let i = 0; i < 24; i++) {
                     const angle = Math.random() * Math.PI * 2;
                     const dist = Math.random() * 34 * s;
@@ -1087,7 +1140,6 @@
                     });
                 }
 
-                // 뿌려진 자리 표시 링
                 this.moveMarkers.push({
                     x: center.x,
                     y: center.y,
@@ -1096,7 +1148,6 @@
                     alpha: 0.9
                 });
 
-                // 병아리 3마리가 모이 주위로 달려오고 성장도 상승
                 if (this.chicks && this.chicks.length) {
                     this.chicks.forEach((ck, idx) => {
                         const slotAngle = ((idx - 1) * 0.78) + (Math.random() - 0.5) * 0.25;
@@ -1108,6 +1159,7 @@
                         ck.targetX = dest.x;
                         ck.targetY = dest.y;
                         ck.isMoving = true;
+                        ck.waitingForDogPass = false;
                         ck.eatingBurst = 2.6;
                         ck.waitTimer = 2.4 + idx * 0.3;
                         ck.feedCount = (ck.feedCount || 0) + 1;
@@ -1214,26 +1266,30 @@
                 }
                 this.dog.lookAtViewer += (this.dog.targetLook - this.dog.lookAtViewer) * 0.06;
 
+                const dogMoveDx = this.dog.targetX - this.dog.x;
+                const dogMoveDy = this.dog.targetY - this.dog.y;
+                const dogMoveLen = Math.hypot(dogMoveDx, dogMoveDy);
+                const dogDirX = dogMoveLen > 1 ? dogMoveDx / dogMoveLen : this.dog.facingDir;
+                const dogDirY = dogMoveLen > 1 ? dogMoveDy / dogMoveLen : 0;
+
                 if (this.dog.isMoving) {
-                    const dx = this.dog.targetX - this.dog.x;
-                    const dy = this.dog.targetY - this.dog.y;
-                    const dist = Math.hypot(dx, dy);
                     const speed = 105 * this.scale * 0.016;
 
-                    if (dist <= speed || dist < 1.5) {
+                    if (dogMoveLen <= speed || dogMoveLen < 1.5) {
                         this.dog.x = this.dog.targetX;
                         this.dog.y = this.dog.targetY;
                         this.dog.isMoving = false;
                         this.dog.facingDir = (this.chimineaX >= this.dog.x) ? 1 : -1;
                         this.dog.happyBoost = 0.72;
                     } else {
-                        this.dog.x += (dx / dist) * speed;
-                        this.dog.y += (dy / dist) * speed;
-                        this.dog.facingDir = dx >= 0 ? 1 : -1;
-                        this.dog.walkCycle += 0.22;
+                        this.dog.x += (dogMoveDx / dogMoveLen) * speed;
+                        this.dog.y += (dogMoveDy / dogMoveLen) * speed;
+                        this.dog.facingDir = dogMoveDx >= 0 ? 1 : -1;
+                        this.dog.walkCycle += 0.26;
+
                         this.dog.stepSoundTimer -= 0.016;
                         if (this.dog.stepSoundTimer <= 0) {
-                            this.dog.stepSoundTimer = 0.26;
+                            this.dog.stepSoundTimer = 0.28;
                             if (typeof this.dog.stepCallback === 'function') {
                                 this.dog.stepCallback();
                             }
@@ -1241,42 +1297,47 @@
                     }
                 }
 
-                // 광복이 상태 업데이트
+                // 광복이 표정·짖음·움직임 업데이트
                 if (this.gwangbok) {
                     const gb = this.gwangbok;
                     gb.happyBoost = Math.max(0.25, gb.happyBoost - 0.004);
                     gb.earTwitch = Math.max(0, gb.earTwitch - 0.025);
-                    gb.barkPulse = Math.max(0, gb.barkPulse - 0.042);
+
                     if (gb.barkTimer > 0) {
                         gb.barkTimer = Math.max(0, gb.barkTimer - 0.016);
+                        gb.barkPulse = Math.min(1, gb.barkTimer / 0.55);
+                    } else {
+                        gb.barkPulse = Math.max(0, gb.barkPulse - 0.04);
                     }
 
                     gb.blinkTimer -= 0.016;
                     if (gb.blinkTimer <= 0) {
                         gb.isBlinking = !gb.isBlinking;
-                        gb.blinkTimer = gb.isBlinking ? 0.14 : (2.4 + Math.random() * 3.0);
+                        gb.blinkTimer = gb.isBlinking ? 0.14 : (2.4 + Math.random() * 2.8);
                     }
+
                     if (gb.isMoving) {
-                        const dx = gb.targetX - gb.x;
-                        const dy = gb.targetY - gb.y;
-                        const dist = Math.hypot(dx, dy);
-                        const speed = 92 * this.scale * 0.016;
-                        if (dist <= speed || dist < 1.5) {
+                        const gdx = gb.targetX - gb.x;
+                        const gdy = gb.targetY - gb.y;
+                        const gdist = Math.hypot(gdx, gdy);
+                        const gspeed = 98 * this.scale * 0.016;
+
+                        if (gdist <= gspeed || gdist < 1.5) {
                             gb.x = gb.targetX;
                             gb.y = gb.targetY;
                             gb.isMoving = false;
                             gb.facingDir = (this.chimineaX >= gb.x) ? 1 : -1;
-                            gb.happyBoost = 0.68;
+                            gb.happyBoost = 0.65;
                         } else {
-                            gb.x += (dx / dist) * speed;
-                            gb.y += (dy / dist) * speed;
-                            gb.facingDir = dx >= 0 ? 1 : -1;
-                            gb.walkCycle += 0.2;
+                            gb.x += (gdx / gdist) * gspeed;
+                            gb.y += (gdy / gdist) * gspeed;
+                            gb.facingDir = gdx >= 0 ? 1 : -1;
+                            gb.walkCycle += 0.24;
                         }
                     }
                 }
 
-                // 병아리 3마리 마당 자율 배회, 먹이 반응 및 성장 업데이트
+                // 병아리 3마리 마당 자율 배회, 방울이 추종, 먹이 반응 및 성장 업데이트
                 if (this.chicks && this.chicks.length) {
                     for (const ck of this.chicks) {
                         ck.headBob += 0.08;
@@ -1285,11 +1346,48 @@
                             ck.peckTimer = Math.max(0, ck.peckTimer - 0.016);
                         }
 
+                        // 방울이보다 앞에 있어서 대기 중인 병아리는 방울이가 지나갔는지 확인
+                        if (ck.waitingForDogPass && ck.eatingBurst <= 0) {
+                            ck.isMoving = false;
+                            const ckRelX = ck.x - this.dog.x;
+                            const ckRelY = ck.y - this.dog.y;
+                            const dogPassedChick = !this.dog.isMoving || ((ckRelX * dogDirX + ckRelY * dogDirY) < -8 * this.scale);
+
+                            if (dogPassedChick) {
+                                ck.waitingForDogPass = false;
+                                ck.isFollowingDog = true;
+                                ck.isMoving = true;
+                            }
+                            continue;
+                        }
+
+                        // 방울이를 따라가는 중일 때는 방울이 뒤쪽 슬롯을 갱신
+                        if (ck.isFollowingDog && ck.eatingBurst <= 0) {
+                            const trailDirX = this.dog.isMoving
+                                ? (dogMoveDx >= 0 ? -1 : 1)
+                                : -(this.dog.facingDir || 1);
+                            const trailOffsets = [
+                                { dx: trailDirX * 34, dy: -12 },
+                                { dx: trailDirX * 48, dy: 10 },
+                                { dx: trailDirX * 62, dy: -4 }
+                            ];
+                            const off = trailOffsets[(ck.followSlotIndex ?? ck.id) % trailOffsets.length];
+                            const dynamicFollow = this._clampToYardFloor(
+                                this.dog.x + off.dx * this.scale,
+                                this.dog.y + off.dy * this.scale
+                            );
+                            ck.targetX = dynamicFollow.x;
+                            ck.targetY = dynamicFollow.y;
+                            if (Math.hypot(ck.targetX - ck.x, ck.targetY - ck.y) > 4 * this.scale) {
+                                ck.isMoving = true;
+                            }
+                        }
+
                         if (ck.isMoving) {
                             const dx = ck.targetX - ck.x;
                             const dy = ck.targetY - ck.y;
                             const dist = Math.hypot(dx, dy);
-                            const speed = (ck.eatingBurst > 0 ? 74 : 44) * this.scale * 0.016;
+                            const speed = (ck.eatingBurst > 0 ? 74 : (ck.isFollowingDog ? 88 : 44)) * this.scale * 0.016;
 
                             if (dist <= speed || dist < 1.2) {
                                 ck.x = ck.targetX;
@@ -1307,6 +1405,12 @@
                                         alpha: 0.95,
                                         phase: Math.random() * Math.PI * 2
                                     });
+                                } else if (ck.isFollowingDog) {
+                                    if (!this.dog.isMoving) {
+                                        ck.isFollowingDog = false;
+                                        ck.facingDir = (this.chimineaX >= ck.x) ? 1 : -1;
+                                        ck.waitTimer = 1.0 + Math.random() * 1.4;
+                                    }
                                 } else {
                                     ck.waitTimer = 0.8 + Math.random() * 1.9;
                                     if (Math.random() < 0.55) {
@@ -1333,6 +1437,7 @@
                             }
                             ck.waitTimer -= 0.016;
                             if (ck.waitTimer <= 0) {
+                                ck.isFollowingDog = false;
                                 const wanderX = ck.x + (Math.random() - 0.5) * this.width * 0.28;
                                 const wanderY = ck.y + (Math.random() - 0.5) * this.height * 0.14;
                                 const nextPos = this._clampToYardFloor(wanderX, wanderY);
@@ -2188,7 +2293,6 @@
                 ctx.save();
                 ctx.translate(dg.x, dg.y - hop);
 
-                // 바닥 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
                 ctx.beginPath();
                 ctx.ellipse(0, 5 * s, (isWalking ? 31 : 25) * s, 7 * s, 0, 0, Math.PI * 2);
@@ -2196,7 +2300,6 @@
 
                 ctx.scale(dg.facingDir || 1, 1);
 
-                // 꼬리 (주황빛 몸통 + 흰 꼬리 끝)
                 ctx.save();
                 ctx.translate((isWalking ? -22 : -15) * s, (isWalking ? -22 : -14) * s);
                 ctx.rotate((isWalking ? -0.45 : -0.3) + wag);
@@ -2211,7 +2314,6 @@
                 ctx.restore();
 
                 if (isWalking) {
-                    // 네 발 교차 보행
                     const swingA = Math.sin(dg.walkCycle) * 7.5 * s;
                     const liftA = Math.max(0, Math.cos(dg.walkCycle)) * 4.2 * s;
                     const swingB = Math.sin(dg.walkCycle + Math.PI) * 7.5 * s;
@@ -2232,23 +2334,19 @@
                         ctx.restore();
                     };
 
-                    // 안쪽 다리
                     drawDogLeg(-13 * s, swingB, liftB, true);
                     drawDogLeg(11 * s, swingA, liftA, true);
 
-                    // 가로로 뻗은 몸통
                     ctx.fillStyle = furMain;
                     ctx.beginPath();
                     ctx.roundRect(-22 * s, -30 * s, 42 * s, 19 * s, 9.5 * s);
                     ctx.fill();
 
-                    // 하얀 가슴털
                     ctx.fillStyle = creamWhite;
                     ctx.beginPath();
                     ctx.ellipse(10 * s, -17 * s, 7.5 * s, 6 * s, 0.15, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 빨간 목줄
                     ctx.strokeStyle = '#dc2626';
                     ctx.lineWidth = 3 * s;
                     ctx.beginPath();
@@ -2256,11 +2354,9 @@
                     ctx.lineTo(17 * s, -19 * s);
                     ctx.stroke();
 
-                    // 바깥쪽 다리
                     drawDogLeg(-10 * s, swingA, liftA, false);
                     drawDogLeg(13 * s, swingB, liftB, false);
                 } else {
-                    // 앉아있는 자세
                     ctx.fillStyle = furDeep;
                     ctx.beginPath();
                     ctx.ellipse(-8 * s, -11 * s, 11 * s, 12.5 * s, -0.2, 0, Math.PI * 2);
@@ -2274,13 +2370,11 @@
                     ctx.roundRect(-14 * s, -34 * s, 28 * s, 30 * s, [11 * s, 11 * s, 6 * s, 6 * s]);
                     ctx.fill();
 
-                    // 하얀 앞가슴
                     ctx.fillStyle = creamWhite;
                     ctx.beginPath();
                     ctx.ellipse(2.5 * s, -19 * s, 7.5 * s, 10.5 * s, 0.05, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 빨간 목줄 & 황금 방울
                     ctx.strokeStyle = '#dc2626';
                     ctx.lineWidth = 3.2 * s;
                     ctx.beginPath();
@@ -2293,7 +2387,6 @@
                     ctx.arc(3 * s, -27.5 * s, 3.2 * s, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 앞다리 두 개
                     const drawSitFrontLeg = (lx) => {
                         ctx.fillStyle = furMain;
                         ctx.beginPath();
@@ -2309,11 +2402,9 @@
                     drawSitFrontLeg(6.8 * s);
                 }
 
-                // 머리
                 ctx.save();
                 ctx.translate((isWalking ? 15 : 2) * s, (isWalking ? -36 : -46) * s);
 
-                // 쫑긋한 삼각형 귀
                 ctx.fillStyle = furMain;
                 ctx.beginPath();
                 ctx.moveTo(-11 * s, -8 * s);
@@ -2329,7 +2420,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 얼굴 베이스
                 const headGrad = ctx.createLinearGradient(0, -14 * s, 0, 14 * s);
                 headGrad.addColorStop(0, furLight);
                 headGrad.addColorStop(1, furMain);
@@ -2338,20 +2428,17 @@
                 ctx.ellipse(0, 0, 16 * s, 14 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 흰 눈썹 점
                 ctx.fillStyle = creamWhite;
                 ctx.beginPath();
                 ctx.ellipse(-5.5 * s, -6.5 * s, 2.5 * s, 1.8 * s, -0.15, 0, Math.PI * 2);
                 ctx.ellipse(5.5 * s, -6.5 * s, 2.5 * s, 1.8 * s, 0.15, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 하얀 주둥이 & 볼 패치
                 ctx.fillStyle = creamWhite;
                 ctx.beginPath();
                 ctx.ellipse(1.5 * s, 5.5 * s, 9.8 * s, 7.0 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 눈 (반길 때/행복할 때 휘어진 미소 눈 또는 동그란 눈)
                 if (dg.isBlinking || dg.happyBoost > 0.78) {
                     ctx.strokeStyle = '#181512';
                     ctx.lineWidth = 2.2 * s;
@@ -2376,13 +2463,11 @@
                     ctx.fill();
                 }
 
-                // 까만 코
                 ctx.fillStyle = '#141210';
                 ctx.beginPath();
                 ctx.ellipse(2 * s, 3 * s, 3.2 * s, 2.3 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 미소 입선
                 ctx.strokeStyle = furDeep;
                 ctx.lineWidth = 1.7 * s;
                 ctx.lineCap = 'round';
@@ -2400,7 +2485,7 @@
             _drawChick(ctx, ck) {
                 if (!ck) return;
                 const g = Math.max(0, Math.min(1, ck.growthLevel || 0));
-                const sizeFactor = 0.92 + g * 0.76; // 병아리(0.92) -> 성체 닭(1.68)
+                const sizeFactor = 0.92 + g * 0.76;
                 const s = this.scale * sizeFactor * (ck.scaleJitter || 1);
                 const hop = ck.isMoving ? Math.abs(Math.sin(ck.walkCycle)) * (2.2 + g * 1.1) * s : 0;
                 const peckAngle = ck.peckTimer > 0 ? Math.sin(this.time * 26) * 0.35 + 0.25 : 0;
@@ -2409,7 +2494,6 @@
                 ctx.save();
                 ctx.translate(ck.x, ck.y - hop);
 
-                // 바닥 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
                 ctx.beginPath();
                 ctx.ellipse(0, 3 * s, (11 + g * 3) * s, (3.6 + g * 1.1) * s, 0, 0, Math.PI * 2);
@@ -2417,7 +2501,6 @@
 
                 ctx.scale(ck.facingDir || 1, 1);
 
-                // 다리 및 발가락 (성장할수록 진한 주황빛과 발가락 표현)
                 const legSwing = ck.isMoving ? Math.sin(ck.walkCycle) * 3.5 * s : 0;
                 ctx.strokeStyle = g > 0.45 ? '#ea580c' : '#d99b26';
                 ctx.lineWidth = (1.8 + g * 0.55) * s;
@@ -2439,7 +2522,6 @@
                     ctx.stroke();
                 }
 
-                // 꼬리 (병아리 꽁지 -> 성체 닭의 풍성한 부채꼴 꼬리 깃털)
                 if (g > 0.25) {
                     ctx.save();
                     ctx.translate(-9.5 * s, -11.5 * s);
@@ -2465,7 +2547,6 @@
                     ctx.fill();
                 }
 
-                // 통통한 몸통 (성장할수록 가슴이 듬직하고 타원형으로 길어짐)
                 const bodyRx = (10.5 + g * 3.2) * s;
                 const bodyRy = (8.0 + g * 2.2) * s;
                 const bodyGrad = ctx.createRadialGradient(-2 * s, -10 * s, 2 * s, 0, -9 * s, bodyRx + 2 * s);
@@ -2477,7 +2558,6 @@
                 ctx.ellipse(-1 * s, -(8.5 + g * 1.4) * s, bodyRx, bodyRy, -0.12, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 성체 닭 날개 깃털 윤곽
                 if (g > 0.25) {
                     ctx.save();
                     ctx.globalAlpha = Math.min(1, (g - 0.25) * 1.4);
@@ -2489,12 +2569,10 @@
                     ctx.restore();
                 }
 
-                // 목과 머리 (성장할수록 목이 길어지고 붉은 벼슬과 육수가 자람)
                 ctx.save();
                 ctx.translate((4.5 + g * 2.2) * s, -(15.5 + g * 4.5) * s);
                 ctx.rotate(headTilt);
 
-                // 성체 닭 목 연결부
                 if (g > 0.2) {
                     ctx.fillStyle = '#f7f2e7';
                     ctx.beginPath();
@@ -2502,7 +2580,6 @@
                     ctx.fill();
                 }
 
-                // 머리 깃털
                 const headRx = (8.2 - g * 0.8) * s;
                 const headRy = (7.6 - g * 0.4) * s;
                 const headGrad = ctx.createRadialGradient(-1 * s, -2 * s, 1.5 * s, 0, 0, 9.5 * s);
@@ -2514,7 +2591,6 @@
                 ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 머리 위 빨간 벼슬
                 if (g > 0.18) {
                     const combScale = Math.min(1, (g - 0.18) / 0.82);
                     ctx.fillStyle = '#dc2626';
@@ -2525,7 +2601,6 @@
                     ctx.fill();
                 }
 
-                // 턱 아래 빨간 육수(턱수염)
                 if (g > 0.35) {
                     const wattleScale = Math.min(1, (g - 0.35) / 0.65);
                     ctx.fillStyle = '#ef4444';
@@ -2534,7 +2609,6 @@
                     ctx.fill();
                 }
 
-                // 부리 (병아리 연갈색 -> 성체 닭 황금 주황색 부리)
                 ctx.fillStyle = g > 0.45 ? '#f59e0b' : '#d4a15a';
                 ctx.beginPath();
                 ctx.moveTo((headRx - 0.8 * s), -1.8 * s);
@@ -2543,7 +2617,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 눈
                 ctx.fillStyle = '#1c1917';
                 ctx.beginPath();
                 ctx.arc(2.8 * s, -1.6 * s, (1.65 - g * 0.15) * s, 0, Math.PI * 2);
@@ -2670,7 +2743,6 @@
                 ctx.translate((isWalking ? 14 : 2) * s, (isWalking ? -35 : -46) * s);
                 ctx.rotate(headTilt);
 
-                // 양옆 삼각형 귀
                 const earLift = isBarking ? -3.2 * s : 0;
                 ctx.fillStyle = '#e0ad72';
                 ctx.beginPath();
@@ -2687,7 +2759,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 둥근 황갈색 얼굴
                 const headGrad = ctx.createLinearGradient(0, -15 * s, 0, 14 * s);
                 headGrad.addColorStop(0, '#ecc088');
                 headGrad.addColorStop(1, '#d8a266');
@@ -2696,13 +2767,11 @@
                 ctx.ellipse(0, 0, 16.5 * s, 14 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 어두운 주둥이 영역
                 ctx.fillStyle = '#252322';
                 ctx.beginPath();
                 ctx.ellipse(0, 5.2 * s, 8.8 * s, 6.2 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 짖을 때 입 벌림 / 평소 환한 미소 곡선
                 if (isBarking) {
                     const mouthOpen = 2.6 + Math.abs(Math.sin(this.time * 28)) * 3.0;
                     ctx.fillStyle = '#e11d48';
@@ -2725,7 +2794,6 @@
                     ctx.stroke();
                 }
 
-                // 흰 테두리 + 까만 동그란 눈
                 if (gb.isBlinking) {
                     ctx.strokeStyle = '#181512';
                     ctx.lineWidth = 2.2 * s;
@@ -2750,7 +2818,6 @@
                     ctx.fill();
                 }
 
-                // 까만 코
                 ctx.fillStyle = '#141210';
                 ctx.beginPath();
                 ctx.ellipse(0, 2.5 * s, 3.5 * s, 2.5 * s, 0, 0, Math.PI * 2);
@@ -2862,7 +2929,6 @@
                 ctx.textBaseline = 'middle';
                 ctx.fillText(text, tagX, tagY + 0.8 * s);
 
-                // 광복이 '멍멍!' 말풍선 표시
                 if (gb.barkPulse > 0.12) {
                     const barkScale = 0.85 + gb.barkPulse * 0.25;
                     const bx = tagX + (boxW * 0.5 + 26 * s) * gb.facingDir;
