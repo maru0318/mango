@@ -238,9 +238,9 @@
             <div>
                 <div class="flex justify-between mb-1">
                     <span>빗소리 / 처마 물방울</span>
-                    <span id="rainVolVal" class="text-amber-300 font-mono">20%</span>
+                    <span id="rainVolVal" class="text-amber-300 font-mono">0%</span>
                 </div>
-                <input id="rainVolSlider" type="range" min="0" max="100" value="20" class="zen-slider" />
+                <input id="rainVolSlider" type="range" min="0" max="100" value="0" class="zen-slider" />
             </div>
 
             <div class="pt-2 border-t border-white/10 flex items-center justify-between">
@@ -332,7 +332,7 @@
                 this.volumes = {
                     fire: 0.80,
                     wind: 0.35,
-                    rain: 0.20
+                    rain: 0.00
                 };
 
                 this.autoCricket = true;
@@ -4209,6 +4209,10 @@
             document.getElementById('weatherSelector').addEventListener('change', (e) => {
                 const wType = e.target.value;
                 renderer.setWeather(wType);
+                const fixedRainPct = wType === 'rain' ? 20 : 0;
+                rainSlider.value = String(fixedRainPct);
+                document.getElementById('rainVolVal').textContent = fixedRainPct + '%';
+                soundEngine.setVolume('rain', fixedRainPct / 100);
                 soundEngine.setWeatherAmbient(wType);
                 showZenMessage(`앞마당 날씨가 「${weatherNames[wType]}」으로 바뀌었습니다.`);
             });
