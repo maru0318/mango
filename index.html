@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>우리집 앞마당 불멍</title>
+    <title>우리집 앞마당 불멍 — 방울이·광복이·병아리와 함께하는 치미니아 화로 명상</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 한국어 서체(Noto Serif KR, Noto Sans KR) 및 Inter 폰트 -->
@@ -1838,13 +1838,6 @@
                     ctx.lineTo(botX, botY);
                     ctx.stroke();
                 }
-
-                ctx.strokeStyle = this.timeOfDay === 'night' ? '#252932' : '#475569';
-                ctx.lineWidth = 5 * s;
-                ctx.beginPath();
-                ctx.moveTo(w * 0.20, h * 0.17);
-                ctx.lineTo(w * 0.20, h * 0.56);
-                ctx.stroke();
 
                 if (this.lightsOn) {
                     const bulbCount = 9;
