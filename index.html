@@ -180,6 +180,11 @@
                     <option value="snow" class="bg-stone-900 text-stone-100">눈</option>
                     <option value="rain" class="bg-stone-900 text-stone-100">비</option>
                 </select>
+                <span id="eggBasketSeparator" class="text-white/20 hidden">|</span>
+                <div id="eggBasketBadge" class="hidden items-center gap-1 text-xs sm:text-sm text-amber-100 font-serif-kr" title="마당에 낳은 달걀을 클릭해 바구니에 모아보세요">
+                    <span>🧺</span>
+                    <span id="eggBasketCount" class="font-mono text-amber-300 font-bold">0</span>
+                </div>
             </div>
         </div>
 
@@ -645,6 +650,55 @@
                 }
             }
 
+            playEggLaySound() {
+                if (!this.ctx || !this.isPlaying) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const freqs = [392.0, 523.25];
+                    freqs.forEach((f, idx) => {
+                        const t = now + idx * 0.085;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(f, t);
+                        osc.frequency.exponentialRampToValueAtTime(f * 1.12, t + 0.07);
+                        gain.gain.setValueAtTime(0.0001, t);
+                        gain.gain.linearRampToValueAtTime(0.055, t + 0.015);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+                        osc.connect(gain);
+                        gain.connect(this.masterGain);
+                        osc.start(t);
+                        osc.stop(t + 0.15);
+                    });
+                } catch (err) {
+                    // 무시
+                }
+            }
+
+            playEggCollectSound() {
+                if (!this.ctx || !this.isPlaying) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [587.33, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const t = now + idx * 0.055;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, t);
+                        gain.gain.setValueAtTime(0.0001, t);
+                        gain.gain.linearRampToValueAtTime(0.065, t + 0.012);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+                        osc.connect(gain);
+                        gain.connect(this.masterGain);
+                        osc.start(t);
+                        osc.stop(t + 0.17);
+                    });
+                } catch (err) {
+                    // 무시
+                }
+            }
+
             playDogBarkSound(pitchScale = 1.0) {
                 if (!this.ctx || !this.isPlaying) return;
                 try {
@@ -792,9 +846,14 @@
                         targetGrowth: 0,
                         isFollowingDog: false,
                         waitingForDogPass: false,
-                        followSlotIndex: idx
+                        followSlotIndex: idx,
+                        eggCooldown: 5.5 + idx * 2.8
                     };
                 });
+
+                this.laidEggs = [];
+                this.eggBasketCount = 0;
+                this.onEggLaidCallback = null;
 
                 this.incomingLogs = [];
                 this.addedLogs = [];
@@ -870,6 +929,14 @@
                         const targetPos = this._clampToYardFloor(ck.targetX, ck.targetY);
                         ck.targetX = targetPos.x;
                         ck.targetY = targetPos.y;
+                    });
+                }
+
+                if (this.laidEggs && this.laidEggs.length) {
+                    this.laidEggs.forEach((egg) => {
+                        const eggPos = this._clampToYardFloor(egg.x, egg.y);
+                        egg.x = eggPos.x;
+                        egg.y = eggPos.y;
                     });
                 }
             }
@@ -1164,8 +1231,91 @@
                         ck.waitTimer = 2.4 + idx * 0.3;
                         ck.feedCount = (ck.feedCount || 0) + 1;
                         ck.targetGrowth = Math.min(1, ck.feedCount / 5);
+                        if (ck.targetGrowth >= 1 && ck.eggCooldown > 2.2) {
+                            ck.eggCooldown = 1.6 + idx * 1.1;
+                        }
                     });
                 }
+            }
+
+            _spawnLaidEggFromChicken(ck) {
+                if (!ck) return;
+                const s = this.scale;
+                const tailSide = -(ck.facingDir || 1);
+                const pos = this._clampToYardFloor(
+                    ck.x + tailSide * 13 * s + (Math.random() - 0.5) * 6 * s,
+                    ck.y + 2 * s + (Math.random() - 0.5) * 4 * s
+                );
+
+                this.laidEggs.push({
+                    x: pos.x,
+                    y: pos.y,
+                    bobPhase: Math.random() * Math.PI * 2,
+                    spawnTime: this.time,
+                    bounce: 1.0
+                });
+
+                for (let i = 0; i < 6; i++) {
+                    this.sparkles.push({
+                        x: pos.x + (Math.random() - 0.5) * 18 * s,
+                        y: pos.y - (4 + Math.random() * 12) * s,
+                        vx: (Math.random() - 0.5) * 18 * s,
+                        vy: -(12 + Math.random() * 18) * s,
+                        size: (1.8 + Math.random() * 1.6) * s,
+                        life: 0.65 + Math.random() * 0.35,
+                        alpha: 1.0
+                    });
+                }
+
+                if (typeof this.onEggLaidCallback === 'function') {
+                    this.onEggLaidCallback(this.laidEggs.length);
+                }
+            }
+
+            collectEggAt(x, y) {
+                if (!this.laidEggs || !this.laidEggs.length) return false;
+                const s = this.scale;
+                const hitRadius = 24 * s;
+                let closestIdx = -1;
+                let closestDist = Infinity;
+
+                for (let i = 0; i < this.laidEggs.length; i++) {
+                    const egg = this.laidEggs[i];
+                    const d = Math.hypot(x - egg.x, y - (egg.y - 4 * s));
+                    if (d <= hitRadius && d < closestDist) {
+                        closestDist = d;
+                        closestIdx = i;
+                    }
+                }
+
+                if (closestIdx === -1) return false;
+
+                const collected = this.laidEggs.splice(closestIdx, 1)[0];
+                this.eggBasketCount = (this.eggBasketCount || 0) + 1;
+
+                this.loveHearts.push({
+                    x: collected.x,
+                    y: collected.y - 12 * s,
+                    vx: 0,
+                    vy: -22 * s,
+                    size: 11 * s,
+                    alpha: 1.0,
+                    phase: 0
+                });
+
+                for (let i = 0; i < 10; i++) {
+                    this.sparkles.push({
+                        x: collected.x + (Math.random() - 0.5) * 20 * s,
+                        y: collected.y - (4 + Math.random() * 16) * s,
+                        vx: (Math.random() - 0.5) * 24 * s,
+                        vy: -(16 + Math.random() * 24) * s,
+                        size: (2 + Math.random() * 2) * s,
+                        life: 0.7 + Math.random() * 0.4,
+                        alpha: 1.0
+                    });
+                }
+
+                return true;
             }
 
             _initWeatherParticles() {
@@ -1346,6 +1496,17 @@
                             ck.peckTimer = Math.max(0, ck.peckTimer - 0.016);
                         }
 
+                        // 성장도 100%가 된 성체 흰 닭은 주기적으로 마당에 하얀 달걀을 낳음
+                        if ((ck.targetGrowth || 0) >= 1 && (ck.growthLevel || 0) >= 0.96) {
+                            ck.eggCooldown = (ck.eggCooldown ?? 8) - 0.016;
+                            if (ck.eggCooldown <= 0) {
+                                ck.eggCooldown = 14 + Math.random() * 9;
+                                if ((this.laidEggs || []).length < 8) {
+                                    this._spawnLaidEggFromChicken(ck);
+                                }
+                            }
+                        }
+
                         // 방울이보다 앞에 있어서 대기 중인 병아리는 방울이가 지나갔는지 확인
                         if (ck.waitingForDogPass && ck.eatingBurst <= 0) {
                             ck.isMoving = false;
@@ -1454,6 +1615,15 @@
                     this.chickFeeds[i].life -= 0.016;
                     if (this.chickFeeds[i].life <= 0) {
                         this.chickFeeds.splice(i, 1);
+                    }
+                }
+
+                // 마당에 낳은 달걀 통통 튀는 애니메이션 감쇠
+                if (this.laidEggs && this.laidEggs.length) {
+                    for (const egg of this.laidEggs) {
+                        if (egg.bounce > 0) {
+                            egg.bounce = Math.max(0, egg.bounce - 0.045);
+                        }
                     }
                 }
 
@@ -1607,6 +1777,8 @@
                 this._drawConcreteYard(ctx, w, h);
                 this._drawMoveMarkers(ctx);
                 this._drawChickFeeds(ctx);
+                this._drawLaidEggs(ctx);
+                this._drawEggBasketCorner(ctx, w, h);
                 this._drawSolarCanopyAndLights(ctx, w, h);
                 this._drawChimneySmoke(ctx);
 
@@ -2142,30 +2314,6 @@
                 ctx.lineTo(cx - 5 * s, by + 10 * s);
                 ctx.closePath();
                 ctx.fill();
-
-                ctx.save();
-                ctx.translate(cx + 56 * s, by - 55 * s);
-                ctx.fillStyle = '#252930';
-                ctx.strokeStyle = '#3b424d';
-                ctx.lineWidth = 2 * s;
-                ctx.beginPath();
-                ctx.moveTo(0, -34 * s);
-                ctx.lineTo(34 * s, -26 * s);
-                ctx.lineTo(30 * s, 32 * s);
-                ctx.lineTo(0, 38 * s);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-                ctx.lineWidth = 1 * s;
-                for (let g = -22; g <= 24; g += 9) {
-                    ctx.beginPath();
-                    ctx.moveTo(4 * s, g * s);
-                    ctx.lineTo(28 * s, (g - 4) * s);
-                    ctx.stroke();
-                }
-                ctx.restore();
 
                 const bodyGrad = ctx.createLinearGradient(cx - 65 * s, by - 160 * s, cx + 65 * s, by);
                 bodyGrad.addColorStop(0, '#2a2e35');
@@ -2987,6 +3135,139 @@
                 ctx.restore();
             }
 
+            /**
+             * 다 자란 흰 닭이 마당에 낳은 하얀 달걀 렌더링 (클릭 시 수확 가능)
+             */
+            _drawLaidEggs(ctx) {
+                if (!this.laidEggs || !this.laidEggs.length) return;
+                const s = this.scale;
+                ctx.save();
+
+                for (const egg of this.laidEggs) {
+                    const hop = Math.sin((1 - egg.bounce) * Math.PI) * 7 * s * egg.bounce;
+                    const pulse = 0.72 + 0.28 * Math.sin(this.time * 3.6 + egg.bobPhase);
+                    const ex = egg.x;
+                    const ey = egg.y - hop;
+
+                    // 은은한 수집 유도 후광
+                    const halo = ctx.createRadialGradient(ex, ey - 3 * s, 1, ex, ey - 3 * s, 17 * s);
+                    halo.addColorStop(0, `rgba(254, 249, 195, ${0.42 * pulse})`);
+                    halo.addColorStop(1, 'rgba(254, 249, 195, 0)');
+                    ctx.fillStyle = halo;
+                    ctx.beginPath();
+                    ctx.arc(ex, ey - 3 * s, 17 * s, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 바닥 그림자
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+                    ctx.beginPath();
+                    ctx.ellipse(ex, egg.y + 2 * s, 6.2 * s, 2.4 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 하얀 달걀 본체
+                    ctx.save();
+                    ctx.translate(ex, ey - 4.2 * s);
+                    ctx.rotate(0.14);
+                    const eggGrad = ctx.createRadialGradient(-1.8 * s, -2.2 * s, 1 * s, 0, 0, 7.5 * s);
+                    eggGrad.addColorStop(0, '#ffffff');
+                    eggGrad.addColorStop(0.7, '#faf6ee');
+                    eggGrad.addColorStop(1, '#dfd6c5');
+                    ctx.fillStyle = eggGrad;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 4.8 * s, 6.3 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(180, 165, 140, 0.45)';
+                    ctx.lineWidth = 0.9 * s;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            }
+
+            /**
+             * 마당 한쪽(오른쪽 아래)에 놓인 아담한 달걀 수확 바구니 렌더링
+             */
+            _drawEggBasketCorner(ctx, w, h) {
+                const hasEggsOnGround = (this.laidEggs && this.laidEggs.length > 0);
+                const hasCollectedEggs = (this.eggBasketCount || 0) > 0;
+                const hasGrownChicken = (this.chicks || []).some((c) => (c.growthLevel || 0) >= 0.85);
+                if (!hasEggsOnGround && !hasCollectedEggs && !hasGrownChicken) return;
+
+                const s = this.scale;
+                const bx = w * 0.88;
+                const by = h * 0.88;
+
+                ctx.save();
+                ctx.translate(bx, by);
+
+                // 바닥 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.beginPath();
+                ctx.ellipse(0, 5 * s, 23 * s, 6.5 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 바구니 손잡이
+                ctx.strokeStyle = '#92400e';
+                ctx.lineWidth = 2.6 * s;
+                ctx.beginPath();
+                ctx.arc(0, -8 * s, 14 * s, Math.PI, 0, false);
+                ctx.stroke();
+
+                // 바구니 안쪽 어두운 짚 둥지
+                ctx.fillStyle = '#451a03';
+                ctx.beginPath();
+                ctx.ellipse(0, -6 * s, 16.5 * s, 5.2 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 바구니에 담긴 달걀들 (최대 6개 시각화)
+                const visibleEggs = Math.min(6, this.eggBasketCount || 0);
+                const eggOffsets = [
+                    { x: -6, y: -7.5, r: -0.25 },
+                    { x: 5, y: -7.2, r: 0.22 },
+                    { x: 0, y: -8.5, r: 0.05 },
+                    { x: -9, y: -8.2, r: -0.35 },
+                    { x: 9, y: -8.0, r: 0.32 },
+                    { x: -2.5, y: -9.8, r: -0.1 }
+                ];
+                for (let i = 0; i < visibleEggs; i++) {
+                    const eo = eggOffsets[i];
+                    ctx.save();
+                    ctx.translate(eo.x * s, eo.y * s);
+                    ctx.rotate(eo.r);
+                    ctx.fillStyle = '#fffdf9';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 3.8 * s, 5.0 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 바구니 본체
+                const basketGrad = ctx.createLinearGradient(-18 * s, -6 * s, 18 * s, 6 * s);
+                basketGrad.addColorStop(0, '#b45309');
+                basketGrad.addColorStop(0.5, '#92400e');
+                basketGrad.addColorStop(1, '#78350f');
+                ctx.fillStyle = basketGrad;
+                ctx.beginPath();
+                ctx.moveTo(-18 * s, -6 * s);
+                ctx.lineTo(18 * s, -6 * s);
+                ctx.lineTo(13 * s, 5 * s);
+                ctx.lineTo(-13 * s, 5 * s);
+                ctx.closePath();
+                ctx.fill();
+
+                // 바구니 테두리
+                ctx.strokeStyle = '#d97706';
+                ctx.lineWidth = 2 * s;
+                ctx.beginPath();
+                ctx.moveTo(-18.5 * s, -6 * s);
+                ctx.lineTo(18.5 * s, -6 * s);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
             _drawEmbers(ctx) {
                 for (const em of this.embers) {
                     const lifeRatio = Math.max(0, em.life / em.maxLife);
@@ -3076,6 +3357,25 @@
 
             renderer.gwangbok.barkCallback = () => {
                 soundEngine.playDogBarkSound(1.05);
+            };
+
+            const eggBasketSeparator = document.getElementById('eggBasketSeparator');
+            const eggBasketBadge = document.getElementById('eggBasketBadge');
+            const eggBasketCountEl = document.getElementById('eggBasketCount');
+
+            function updateEggBasketUI(count) {
+                if (!eggBasketBadge || !eggBasketCountEl) return;
+                eggBasketCountEl.textContent = String(count);
+                if (count > 0) {
+                    eggBasketBadge.classList.remove('hidden');
+                    eggBasketBadge.classList.add('inline-flex');
+                    if (eggBasketSeparator) eggBasketSeparator.classList.remove('hidden');
+                }
+            }
+
+            renderer.onEggLaidCallback = () => {
+                soundEngine.playEggLaySound();
+                showZenMessage('다 자란 흰 닭이 마당에 하얀 달걀을 낳았어요! 달걀을 클릭해 바구니에 담아보세요.');
             };
 
             function animate() {
@@ -3282,6 +3582,13 @@
                 const rect = canvas.getBoundingClientRect();
                 const clickX = e.clientX - rect.left;
                 const clickY = e.clientY - rect.top;
+
+                if (renderer.collectEggAt(clickX, clickY)) {
+                    soundEngine.playEggCollectSound();
+                    updateEggBasketUI(renderer.eggBasketCount);
+                    showZenMessage(`따끈한 하얀 달걀을 바구니에 담았습니다! (모은 달걀 ${renderer.eggBasketCount}개)`);
+                    return;
+                }
 
                 if (renderer.isPointOnDog(clickX, clickY)) {
                     renderer.petDog();
