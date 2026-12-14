@@ -294,11 +294,6 @@
                 <span>장작 넣기</span>
             </button>
 
-            <button id="petDogBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs sm:text-sm font-medium text-stone-100 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
-                <span>🐾</span>
-                <span>방울이 쓰다듬기</span>
-            </button>
-
             <button id="feedChicksBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-400/35 text-xs sm:text-sm font-medium text-yellow-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>🌾</span>
                 <span>병아리 먹이주기</span>
@@ -3626,14 +3621,6 @@
                 renderer.stokeFire(48, true);
                 soundEngine.triggerWoodBurst();
                 showZenMessage('새 장작이 날아들어 화구 안에 안착하며 불꽃이 피어오릅니다.');
-            });
-
-            document.getElementById('petDogBtn').addEventListener('click', (e) => {
-                e.stopPropagation();
-                closeAllSubPanels();
-                renderer.petDog();
-                soundEngine.playDogHappyChime();
-                showZenMessage('방울이를 쓰다듬어 주자 꼬리를 살랑거리며 좋아합니다.');
             });
 
             document.getElementById('feedChicksBtn').addEventListener('click', (e) => {
