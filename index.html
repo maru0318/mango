@@ -172,6 +172,7 @@
                 <span class="text-white/20">|</span>
                 <select id="timeOfDaySelector" aria-label="시간대 선택" class="bg-transparent text-xs sm:text-sm text-amber-200 focus:outline-none cursor-pointer pr-1 font-serif-kr">
                     <option value="day" class="bg-stone-900 text-stone-100">낮</option>
+                    <option value="sunset" class="bg-stone-900 text-stone-100">노을</option>
                     <option value="night" selected class="bg-stone-900 text-stone-100">밤</option>
                 </select>
                 <span class="text-white/20">|</span>
@@ -967,8 +968,12 @@
             }
 
             setTimeOfDay(tod) {
-                this.timeOfDay = tod === 'day' ? 'day' : 'night';
-                this.lightsOn = this.timeOfDay === 'night';
+                if (tod === 'day' || tod === 'sunset') {
+                    this.timeOfDay = tod;
+                } else {
+                    this.timeOfDay = 'night';
+                }
+                this.lightsOn = this.timeOfDay !== 'day';
             }
 
             setWeather(weatherType) {
@@ -1896,11 +1901,17 @@
             _drawSkyByTimeAndWeather(ctx, w, h) {
                 const grad = ctx.createLinearGradient(0, 0, 0, h * 0.56);
                 const isDay = this.timeOfDay === 'day';
+                const isSunset = this.timeOfDay === 'sunset';
 
                 if (isDay) {
                     grad.addColorStop(0, this.weather === 'clear' ? '#2c76c4' : '#64748b');
                     grad.addColorStop(0.65, this.weather === 'clear' ? '#7ec0ee' : '#94a3b8');
                     grad.addColorStop(1, '#dce9f5');
+                } else if (isSunset) {
+                    grad.addColorStop(0, this.weather === 'clear' ? '#241b47' : '#3a2b42');
+                    grad.addColorStop(0.45, this.weather === 'clear' ? '#8f3b5c' : '#6e3d4c');
+                    grad.addColorStop(0.78, this.weather === 'clear' ? '#d96b38' : '#9e5438');
+                    grad.addColorStop(1, this.weather === 'clear' ? '#f6ad55' : '#b87648');
                 } else {
                     grad.addColorStop(0, '#040609');
                     grad.addColorStop(0.55, '#0b0e14');
@@ -1910,7 +1921,7 @@
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, w, h * 0.56);
 
-                if (!isDay && this.weather === 'clear') {
+                if (!isDay && !isSunset && this.weather === 'clear') {
                     for (const star of this.stars) {
                         const twinkle = 0.25 + 0.65 * Math.sin(this.time * star.speed + star.phase);
                         ctx.fillStyle = `rgba(235, 240, 255, ${twinkle * 0.7})`;
@@ -1928,6 +1939,22 @@
                     ctx.beginPath();
                     ctx.arc(sunX, sunY, 80, 0, Math.PI * 2);
                     ctx.fill();
+                } else if (isSunset && this.weather === 'clear') {
+                    const sunX = w * 0.14;
+                    const sunY = h * 0.36;
+                    const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 130);
+                    halo.addColorStop(0, 'rgba(255, 224, 150, 0.92)');
+                    halo.addColorStop(0.35, 'rgba(251, 146, 60, 0.48)');
+                    halo.addColorStop(1, 'rgba(225, 29, 72, 0)');
+                    ctx.fillStyle = halo;
+                    ctx.beginPath();
+                    ctx.arc(sunX, sunY, 130, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fed7aa';
+                    ctx.beginPath();
+                    ctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
+                    ctx.fill();
                 }
 
                 if (this.weather === 'rain' || this.weather === 'snow') {
@@ -1935,9 +1962,11 @@
                     for (const c of this.clouds) {
                         const cx = c.x * w;
                         const cy = c.y * h;
-                        ctx.fillStyle = !isDay
-                            ? `rgba(38, 44, 54, ${cloudAlpha})`
-                            : `rgba(235, 242, 248, ${cloudAlpha})`;
+                        ctx.fillStyle = isSunset
+                            ? `rgba(110, 56, 66, ${cloudAlpha})`
+                            : (!isDay
+                                ? `rgba(38, 44, 54, ${cloudAlpha})`
+                                : `rgba(235, 242, 248, ${cloudAlpha})`);
                         ctx.beginPath();
                         ctx.ellipse(cx, cy, c.w * 0.5, c.h * 0.45, 0, 0, Math.PI * 2);
                         ctx.ellipse(cx - c.w * 0.25, cy + 4, c.w * 0.34, c.h * 0.36, 0, 0, Math.PI * 2);
@@ -1953,19 +1982,17 @@
             _drawYardBackgroundBuildings(ctx, w, h) {
                 const horizonY = h * 0.54;
                 const isDay = this.timeOfDay === 'day';
+                const isSunset = this.timeOfDay === 'sunset';
                 const s = this.scale;
 
                 ctx.save();
-
-                ctx.fillStyle = isDay ? '#7f786e' : '#1b1d20';
-                ctx.fillRect(w * 0.01, horizonY - 96 * s, w * 0.19, 96 * s);
 
                 const houseX = w * 0.20;
                 const houseW = w * 0.78;
                 const houseH = 132 * s;
                 const houseY = horizonY - houseH;
 
-                ctx.fillStyle = isDay ? '#b86348' : '#582e22';
+                ctx.fillStyle = isDay ? '#b86348' : (isSunset ? '#8e4533' : '#582e22');
                 ctx.fillRect(houseX, houseY, houseW, houseH);
 
                 const brickW = Math.max(10, 16 * s);
@@ -1979,6 +2006,10 @@
                             if (toneSeed > 0.72) ctx.fillStyle = '#c87255';
                             else if (toneSeed > 0.35) ctx.fillStyle = '#b45c40';
                             else ctx.fillStyle = '#9c4c33';
+                        } else if (isSunset) {
+                            if (toneSeed > 0.72) ctx.fillStyle = '#a6533c';
+                            else if (toneSeed > 0.35) ctx.fillStyle = '#8b412e';
+                            else ctx.fillStyle = '#6f3223';
                         } else {
                             if (toneSeed > 0.72) ctx.fillStyle = '#6c392b';
                             else if (toneSeed > 0.35) ctx.fillStyle = '#562c20';
@@ -2603,6 +2634,7 @@
             _drawConcreteYard(ctx, w, h) {
                 const floorY = h * 0.54;
                 const isDay = this.timeOfDay === 'day';
+                const isSunset = this.timeOfDay === 'sunset';
                 const isWet = this.weather === 'rain';
 
                 const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
@@ -2610,6 +2642,10 @@
                     floorGrad.addColorStop(0, isWet ? '#7d8285' : '#b8b1a4');
                     floorGrad.addColorStop(0.5, isWet ? '#6b7073' : '#a9a192');
                     floorGrad.addColorStop(1, isWet ? '#5c6164' : '#999081');
+                } else if (isSunset) {
+                    floorGrad.addColorStop(0, isWet ? '#4c3438' : '#6e473c');
+                    floorGrad.addColorStop(0.5, isWet ? '#3d2a2e' : '#573932');
+                    floorGrad.addColorStop(1, isWet ? '#2f2124' : '#3e2926');
                 } else {
                     floorGrad.addColorStop(0, '#191a18');
                     floorGrad.addColorStop(0.45, '#25231f');
@@ -2619,8 +2655,19 @@
                 ctx.fillStyle = floorGrad;
                 ctx.fillRect(0, floorY, w, h - floorY);
 
+                if (isSunset) {
+                    const sunsetWash = ctx.createLinearGradient(0, floorY, w * 0.75, h);
+                    sunsetWash.addColorStop(0, 'rgba(251, 146, 60, 0.24)');
+                    sunsetWash.addColorStop(0.55, 'rgba(244, 114, 182, 0.08)');
+                    sunsetWash.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                    ctx.fillStyle = sunsetWash;
+                    ctx.fillRect(0, floorY, w, h - floorY);
+                }
+
                 if (this.weather === 'snow') {
-                    ctx.fillStyle = isDay ? 'rgba(250, 252, 255, 0.72)' : 'rgba(225, 232, 240, 0.48)';
+                    ctx.fillStyle = isDay
+                        ? 'rgba(250, 252, 255, 0.72)'
+                        : (isSunset ? 'rgba(255, 228, 214, 0.56)' : 'rgba(225, 232, 240, 0.48)');
                     ctx.fillRect(0, floorY, w, h - floorY);
                 }
 
@@ -2634,7 +2681,7 @@
                 ctx.stroke();
 
                 const flicker = 0.88 + 0.12 * Math.sin(this.time * 9) + 0.06 * Math.cos(this.time * 15);
-                const dayFactor = isDay ? 0.55 : 1.0;
+                const dayFactor = isDay ? 0.55 : (isSunset ? 0.82 : 1.0);
                 const intensity = this.fireIntensity * flicker * dayFactor;
 
                 const bowlX = w * 0.09;
@@ -3860,7 +3907,7 @@
             const zenQuotes = [
                 '마당 바닥을 클릭해 방울이를 부르거나 화로를 터치해 불꽃을 피워보세요',
                 '장작 넣기 버튼을 누르면 새 장작이 포물선을 그리며 화구로 들어갑니다',
-                '상단에서 낮·밤 시간대와 맑음·눈·비 날씨를 바꿔보세요',
+                '상단에서 낮·노을·밤 시간대와 맑음·눈·비 날씨를 바꿔보세요',
                 '마당을 누비는 방울이와 광복이, 모이를 먹고 닭으로 자라는 병아리들을 바라보세요',
                 '잠시 숨을 고르고, 붉게 피어오르는 불꽃의 온기에 마음을 맡겨보세요'
             ];
@@ -4149,7 +4196,7 @@
                 showZenMessage(isOn ? '지붕 아래 따뜻한 알전구 조명을 켰습니다.' : '알전구를 껐습니다.');
             });
 
-            const timeNames = { day: '낮', night: '밤' };
+            const timeNames = { day: '낮', sunset: '노을', night: '밤' };
             const weatherNames = { clear: '맑음', snow: '눈', rain: '비' };
 
             document.getElementById('timeOfDaySelector').addEventListener('change', (e) => {
