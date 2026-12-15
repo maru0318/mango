@@ -164,19 +164,19 @@
     <canvas id="fireCanvas" aria-label="우리집 앞마당 치미니아 화로와 방울이·광복이·병아리 불멍 캔버스"></canvas>
 
     <!-- 상단 헤더 바 -->
-    <header id="topBar" class="ui-layer fixed top-0 left-0 right-0 p-3 sm:p-5 flex flex-wrap items-center justify-between gap-2.5 pointer-events-none">
-        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
-            <div class="hanji-panel px-3.5 py-2 rounded-2xl flex items-center gap-2.5">
+    <header id="topBar" class="ui-layer fixed top-0 left-0 right-0 p-3 sm:p-5 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <div class="hanji-panel px-3 py-2 rounded-2xl flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse-slow"></span>
-                <span class="font-serif-kr text-xs sm:text-sm font-bold tracking-wider text-amber-100">우리집 앞마당 불멍</span>
+                <span class="font-serif-kr text-xs sm:text-sm font-bold tracking-wider text-amber-100">불멍</span>
                 <span class="text-white/20">|</span>
-                <select id="timeOfDaySelector" aria-label="시간대 선택" class="bg-transparent text-xs sm:text-sm text-amber-200 focus:outline-none cursor-pointer pr-1 font-serif-kr">
+                <select id="timeOfDaySelector" aria-label="시간대 선택" class="bg-transparent text-xs sm:text-sm text-amber-200 focus:outline-none cursor-pointer pr-0.5 font-serif-kr">
                     <option value="day" class="bg-stone-900 text-stone-100">낮</option>
                     <option value="sunset" class="bg-stone-900 text-stone-100">노을</option>
                     <option value="night" selected class="bg-stone-900 text-stone-100">밤</option>
                 </select>
                 <span class="text-white/20">|</span>
-                <select id="weatherSelector" aria-label="날씨 선택" class="bg-transparent text-xs sm:text-sm text-sky-200 focus:outline-none cursor-pointer pr-1 font-serif-kr">
+                <select id="weatherSelector" aria-label="날씨 선택" class="bg-transparent text-xs sm:text-sm text-sky-200 focus:outline-none cursor-pointer pr-0.5 font-serif-kr">
                     <option value="clear" selected class="bg-stone-900 text-stone-100">맑음</option>
                     <option value="snow" class="bg-stone-900 text-stone-100">눈</option>
                     <option value="rain" class="bg-stone-900 text-stone-100">비</option>
@@ -187,18 +187,43 @@
                     <span id="eggBasketCount" class="font-mono text-amber-300 font-bold">0</span>
                 </div>
                 <span class="text-white/20">|</span>
-                <div id="visitorCounterBadge" class="inline-flex items-center gap-1 text-xs sm:text-sm text-stone-200 font-serif-kr" title="우리집 앞마당 불멍 누적 방문자 수">
+                <div id="visitorCounterBadge" class="inline-flex items-center gap-1 text-xs sm:text-sm text-stone-200 font-serif-kr" title="불멍 누적 방문자 수">
                     <span>🔥</span>
-                    <span class="hidden sm:inline text-stone-300">방문</span>
                     <span id="visitorCountVal" class="font-mono text-amber-300 font-semibold">...</span>
                 </div>
             </div>
         </div>
 
-        <!-- 우측 상단 몰입 모드 버튼 -->
-        <div class="flex items-center gap-2 pointer-events-auto">
-            <button id="hideUiBtn" type="button" class="hanji-panel px-3.5 py-2 rounded-2xl text-xs sm:text-sm text-stone-200 hover:text-amber-200 hover:border-amber-400/40 transition flex items-center gap-1.5 shrink-0">
-                <span>몰입 모드</span>
+        <!-- 우측 상단 아이콘 컨트롤 (소리 켜기/끄기, 사운드 틸트 믹서) -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0">
+            <button id="masterAudioBtn" type="button" aria-label="소리 켜기" title="소리 켜기 / 끄기" class="hanji-panel p-2.5 rounded-2xl text-stone-100 hover:text-amber-200 hover:border-amber-400/40 transition flex items-center justify-center shrink-0">
+                <!-- 음소거 아이콘 -->
+                <svg id="iconMuted" class="w-4 h-4 sm:w-[18px] sm:h-[18px] text-stone-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+                <!-- 재생 아이콘 -->
+                <svg id="iconPlaying" class="w-4 h-4 sm:w-[18px] sm:h-[18px] text-amber-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+            </button>
+
+            <button id="openMixerBtn" type="button" aria-label="사운드 믹서" title="사운드 설정" class="hanji-panel p-2.5 rounded-2xl text-stone-200 hover:text-amber-200 hover:border-amber-400/40 transition flex items-center justify-center shrink-0">
+                <!-- 가로형 사운드 틸트(슬라이더) 아이콘 -->
+                <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px] -rotate-6 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="3" y1="6" x2="11" y2="6"></line>
+                    <line x1="15" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="7" y2="12"></line>
+                    <line x1="11" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="15" y2="18"></line>
+                    <line x1="19" y1="18" x2="21" y2="18"></line>
+                    <line x1="13" y1="3" x2="13" y2="9"></line>
+                    <line x1="9" y1="9" x2="9" y2="15"></line>
+                    <line x1="17" y1="15" x2="17" y2="21"></line>
+                </svg>
             </button>
         </div>
     </header>
@@ -210,15 +235,8 @@
         </p>
     </div>
 
-    <!-- 몰입 모드 복귀 안내 -->
-    <div id="immersiveHint" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-500">
-        <span class="hanji-panel px-4 py-2 rounded-full text-xs text-stone-300">
-            화면을 한 번 누르면 메뉴가 다시 나타납니다
-        </span>
-    </div>
-
-    <!-- 사운드 믹서 팝오버 -->
-    <section id="soundMixerPanel" class="sub-panel hidden fixed bottom-24 left-1/2 -translate-x-1/2 w-[92%] max-w-sm hanji-panel p-4 rounded-3xl z-30">
+    <!-- 사운드 믹서 팝오버 (우측 상단 사운드 버튼 아래 표시) -->
+    <section id="soundMixerPanel" class="sub-panel hidden fixed top-16 sm:top-20 right-3 sm:right-5 w-[90%] max-w-xs hanji-panel p-4 rounded-3xl z-30">
         <div class="flex items-center justify-between mb-3">
             <h2 class="font-serif-kr text-sm font-bold text-amber-200">앞마당 사운드 믹서</h2>
             <button type="button" data-close-panel="soundMixerPanel" class="text-stone-400 hover:text-white text-sm px-2 py-0.5 rounded-lg">✕</button>
@@ -278,24 +296,8 @@
     </div>
 
     <!-- 하단 컨트롤 독 (한 줄 가로 스크롤) -->
-    <footer id="bottomDock" class="ui-layer fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[96%] max-w-4xl pointer-events-none">
+    <footer id="bottomDock" class="ui-layer fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[96%] max-w-3xl pointer-events-none">
         <div class="dock-scroll hanji-panel rounded-3xl p-2 sm:p-2.5 flex items-center gap-2 pointer-events-auto">
-            <button id="masterAudioBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs sm:text-sm font-medium text-stone-100 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
-                <!-- 음소거 아이콘 -->
-                <svg id="iconMuted" class="w-4 h-4 text-stone-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
-                    <line x1="23" y1="9" x2="17" y2="15"></line>
-                    <line x1="17" y1="9" x2="23" y2="15"></line>
-                </svg>
-                <!-- 재생 아이콘 -->
-                <svg id="iconPlaying" class="w-4 h-4 text-amber-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-                </svg>
-                <span id="masterAudioLabel">소리 켜기</span>
-            </button>
-
             <button id="addLogBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>🪵</span>
                 <span>장작 넣기</span>
@@ -314,11 +316,6 @@
             <button id="toggleLightsBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-white/10 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>💡</span>
                 <span id="lightsBtnLabel">알전구 끄기</span>
-            </button>
-
-            <button id="openMixerBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs sm:text-sm font-medium text-stone-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
-                <span>🎛️</span>
-                <span>사운드</span>
             </button>
 
             <button id="openWorryBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs sm:text-sm font-medium text-stone-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
@@ -4116,29 +4113,27 @@
                 }, 250);
             }
 
-            let isImmersive = false;
             setInterval(() => {
-                if (!isImmersive) {
-                    quoteIndex = (quoteIndex + 1) % zenQuotes.length;
-                    showZenMessage(zenQuotes[quoteIndex]);
-                }
+                quoteIndex = (quoteIndex + 1) % zenQuotes.length;
+                showZenMessage(zenQuotes[quoteIndex]);
             }, 14000);
 
             // 오디오 제어
             const masterAudioBtn = document.getElementById('masterAudioBtn');
-            const masterAudioLabel = document.getElementById('masterAudioLabel');
             const iconMuted = document.getElementById('iconMuted');
             const iconPlaying = document.getElementById('iconPlaying');
 
             function updateAudioButtonUI(playing) {
                 if (playing) {
-                    masterAudioLabel.textContent = '소리 끄기';
+                    masterAudioBtn.setAttribute('aria-label', '소리 끄기');
+                    masterAudioBtn.setAttribute('title', '소리 끄기');
                     iconMuted.classList.add('hidden');
                     iconPlaying.classList.remove('hidden');
                     masterAudioBtn.classList.add('border-amber-400/60', 'bg-amber-500/15', 'text-amber-200');
                     masterAudioBtn.classList.remove('text-stone-100');
                 } else {
-                    masterAudioLabel.textContent = '소리 켜기';
+                    masterAudioBtn.setAttribute('aria-label', '소리 켜기');
+                    masterAudioBtn.setAttribute('title', '소리 켜기');
                     iconMuted.classList.remove('hidden');
                     iconPlaying.classList.add('hidden');
                     masterAudioBtn.classList.remove('border-amber-400/60', 'bg-amber-500/15', 'text-amber-200');
@@ -4146,9 +4141,32 @@
                 }
             }
 
+            // 게임 시작 시 기본 볼륨 ON 설정 (브라우저 자동재생 정책 대응 포함)
+            let userExplicitlyMuted = false;
+            soundEngine.isPlaying = true;
+            updateAudioButtonUI(true);
+            soundEngine.init();
+            if (soundEngine.ctx && soundEngine.ctx.state === 'suspended') {
+                soundEngine.ctx.resume().catch(() => {});
+            }
+
+            const unlockAudioOnFirstGesture = () => {
+                if (!userExplicitlyMuted && soundEngine.isPlaying) {
+                    soundEngine.init();
+                    if (soundEngine.ctx && soundEngine.ctx.state === 'suspended') {
+                        soundEngine.ctx.resume().catch(() => {});
+                    }
+                }
+                window.removeEventListener('pointerdown', unlockAudioOnFirstGesture);
+                window.removeEventListener('keydown', unlockAudioOnFirstGesture);
+            };
+            window.addEventListener('pointerdown', unlockAudioOnFirstGesture, { once: true });
+            window.addEventListener('keydown', unlockAudioOnFirstGesture, { once: true });
+
             masterAudioBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const playing = soundEngine.togglePlay();
+                userExplicitlyMuted = !playing;
                 updateAudioButtonUI(playing);
                 if (playing) {
                     showZenMessage('앞마당 화로의 장작 타닥거림과 밤바람 소리가 시작되었습니다.');
@@ -4248,44 +4266,9 @@
                 }, 1350);
             });
 
-            // 몰입 모드 제어
-            const topBar = document.getElementById('topBar');
-            const bottomDock = document.getElementById('bottomDock');
-            const zenToast = document.getElementById('zenToast');
-            const immersiveHint = document.getElementById('immersiveHint');
-            const hideUiBtn = document.getElementById('hideUiBtn');
-
-            function setImmersiveMode(enable) {
-                isImmersive = enable;
-                if (enable) {
-                    closeAllSubPanels();
-                    topBar.classList.add('ui-hidden');
-                    bottomDock.classList.add('ui-hidden');
-                    zenToast.classList.add('ui-hidden');
-                    immersiveHint.style.opacity = '1';
-                    setTimeout(() => {
-                        if (isImmersive) immersiveHint.style.opacity = '0';
-                    }, 3500);
-                } else {
-                    topBar.classList.remove('ui-hidden');
-                    bottomDock.classList.remove('ui-hidden');
-                    zenToast.classList.remove('ui-hidden');
-                    immersiveHint.style.opacity = '0';
-                }
-            }
-
-            hideUiBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                setImmersiveMode(true);
-            });
-
             // 캔버스 클릭 인터랙션
             canvas.addEventListener('click', (e) => {
                 closeAllSubPanels();
-                if (isImmersive) {
-                    setImmersiveMode(false);
-                    return;
-                }
 
                 const rect = canvas.getBoundingClientRect();
                 const clickX = e.clientX - rect.left;
