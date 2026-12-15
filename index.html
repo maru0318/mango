@@ -3951,43 +3951,62 @@
             const canvas = document.getElementById('fireCanvas');
             if (!canvas) return;
 
-            // 외부 무료 카운터 API를 통한 누적 방문자 수 조회 및 증가
+            // 외부 HTML(file://, 별도 도메인, iframe 등)에서도 동작하는 누적 방문자 수 조회 및 증가
             async function initVisitorCounter() {
                 const countEl = document.getElementById('visitorCountVal');
                 if (!countEl) return;
 
                 const namespace = 'sansa-bulmeong-yard';
                 const counterKey = 'total-visits';
-                const sessionKey = 'sansa_bulmeong_visited_session';
                 const localFallbackKey = 'sansa_bulmeong_local_visits';
 
-                const isNewSession = !sessionStorage.getItem(sessionKey);
-                const endpoint = isNewSession
-                    ? `https://api.counterapi.dev/v1/${namespace}/${counterKey}/up`
-                    : `https://api.counterapi.dev/v1/${namespace}/${counterKey}`;
+                // 외부 HTML에서 열거나 새로고침할 때마다 카운트가 증가하도록 /up 엔드포인트 호출
+                const upUrl = `https://api.counterapi.dev/v1/${namespace}/${counterKey}/up`;
+
+                const parseCount = (data) => {
+                    if (!data || typeof data !== 'object') return NaN;
+                    if (typeof data.count === 'number') return data.count;
+                    if (typeof data.value === 'number') return data.value;
+                    if (data.data && typeof data.data.count === 'number') return data.data.count;
+                    return Number(data.count ?? data.value ?? NaN);
+                };
 
                 try {
                     const controller = new AbortController();
-                    const timeoutId = setTimeout(() => controller.abort(), 4500);
-                    const res = await fetch(endpoint, { signal: controller.signal });
+                    const timeoutId = setTimeout(() => controller.abort(), 5000);
+                    const res = await fetch(upUrl, {
+                        method: 'GET',
+                        mode: 'cors',
+                        cache: 'no-store',
+                        credentials: 'omit',
+                        signal: controller.signal
+                    });
                     clearTimeout(timeoutId);
 
-                    if (!res.ok) throw new Error('Counter API error');
+                    if (!res.ok) throw new Error('Counter API HTTP ' + res.status);
                     const data = await res.json();
-                    const count = typeof data.count === 'number' ? data.count : Number(data.value || 1);
+                    const count = parseCount(data);
+                    if (!Number.isFinite(count) || count <= 0) throw new Error('Invalid count');
 
-                    if (isNewSession) {
-                        sessionStorage.setItem(sessionKey, '1');
+                    try {
+                        localStorage.setItem(localFallbackKey, String(count));
+                    } catch (_) {
+                        // 샌드박스/file:// 스토리지 제한 무시
                     }
-                    localStorage.setItem(localFallbackKey, String(count));
                     countEl.textContent = count.toLocaleString('ko-KR');
                 } catch (err) {
-                    // 외부 API 차단/오프라인 시 로컬 카운터로 안전하게 폴백
-                    let localCount = Number(localStorage.getItem(localFallbackKey) || '0');
-                    if (isNewSession || localCount <= 0) {
+                    // CORS·오프라인·file:// 제한 시에도 no-cors 핑으로 서버 카운트를 올리고 로컬 표시를 갱신
+                    try {
+                        fetch(upUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(() => {});
+                    } catch (_) {}
+
+                    let localCount = 0;
+                    try {
+                        localCount = Number(localStorage.getItem(localFallbackKey) || '0');
                         localCount += 1;
-                        sessionStorage.setItem(sessionKey, '1');
                         localStorage.setItem(localFallbackKey, String(localCount));
+                    } catch (_) {
+                        localCount = 1;
                     }
                     countEl.textContent = localCount.toLocaleString('ko-KR');
                 }
