@@ -186,6 +186,12 @@
                     <span>🧺</span>
                     <span id="eggBasketCount" class="font-mono text-amber-300 font-bold">0</span>
                 </div>
+                <span class="text-white/20">|</span>
+                <div id="visitorCounterBadge" class="inline-flex items-center gap-1 text-xs sm:text-sm text-stone-200 font-serif-kr" title="우리집 앞마당 불멍 누적 방문자 수">
+                    <span>🔥</span>
+                    <span class="hidden sm:inline text-stone-300">방문</span>
+                    <span id="visitorCountVal" class="font-mono text-amber-300 font-semibold">...</span>
+                </div>
             </div>
         </div>
 
@@ -3944,6 +3950,49 @@
         window.addEventListener('DOMContentLoaded', () => {
             const canvas = document.getElementById('fireCanvas');
             if (!canvas) return;
+
+            // 외부 무료 카운터 API를 통한 누적 방문자 수 조회 및 증가
+            async function initVisitorCounter() {
+                const countEl = document.getElementById('visitorCountVal');
+                if (!countEl) return;
+
+                const namespace = 'sansa-bulmeong-yard';
+                const counterKey = 'total-visits';
+                const sessionKey = 'sansa_bulmeong_visited_session';
+                const localFallbackKey = 'sansa_bulmeong_local_visits';
+
+                const isNewSession = !sessionStorage.getItem(sessionKey);
+                const endpoint = isNewSession
+                    ? `https://api.counterapi.dev/v1/${namespace}/${counterKey}/up`
+                    : `https://api.counterapi.dev/v1/${namespace}/${counterKey}`;
+
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 4500);
+                    const res = await fetch(endpoint, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+
+                    if (!res.ok) throw new Error('Counter API error');
+                    const data = await res.json();
+                    const count = typeof data.count === 'number' ? data.count : Number(data.value || 1);
+
+                    if (isNewSession) {
+                        sessionStorage.setItem(sessionKey, '1');
+                    }
+                    localStorage.setItem(localFallbackKey, String(count));
+                    countEl.textContent = count.toLocaleString('ko-KR');
+                } catch (err) {
+                    // 외부 API 차단/오프라인 시 로컬 카운터로 안전하게 폴백
+                    let localCount = Number(localStorage.getItem(localFallbackKey) || '0');
+                    if (isNewSession || localCount <= 0) {
+                        localCount += 1;
+                        sessionStorage.setItem(sessionKey, '1');
+                        localStorage.setItem(localFallbackKey, String(localCount));
+                    }
+                    countEl.textContent = localCount.toLocaleString('ko-KR');
+                }
+            }
+            initVisitorCounter();
 
             const soundEngine = new YardSoundEngine();
             const renderer = new HomeYardFireRenderer(canvas);
