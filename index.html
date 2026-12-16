@@ -969,7 +969,7 @@
                 this.snowPuffs = [];
                 this.shootingStars = [];
                 this.floatingWishes = [];
-                this.nextShootingStarTimer = 3.2;
+                this.nextShootingStarTimer = 60 + Math.random() * 30;
                 this.onShootingStarSpawnCallback = null;
 
                 // 현관문 열림 상태 및 집 안에서 바라보는 말티즈 '봄이'
@@ -2811,7 +2811,7 @@
                     this.nextShootingStarTimer -= 0.016;
                     if (this.nextShootingStarTimer <= 0) {
                         this.spawnShootingStar();
-                        this.nextShootingStarTimer = 11 + Math.random() * 9;
+                        this.nextShootingStarTimer = 60 + Math.random() * 30;
                     }
                 }
 
@@ -5617,7 +5617,6 @@
             const timeOfDaySelector = document.getElementById('timeOfDaySelector');
 
             renderer.onShootingStarSpawnCallback = () => {
-                soundEngine.playShootingStarChime();
                 if (wishBtnLabel) {
                     wishBtnLabel.textContent = '별똥별 소원 빌기 ✨';
                     setTimeout(() => {
@@ -5664,7 +5663,6 @@
                 wishFeedback.classList.remove('hidden');
 
                 renderer.makeWishOnStar(wishText);
-                soundEngine.playShootingStarChime();
                 soundEngine.playDogHappyChime();
 
                 setTimeout(() => {
