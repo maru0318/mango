@@ -975,6 +975,7 @@
                 this.logSettleBounce = 0;
                 this.logSettleVel = 0;
                 this.onLogLandedCallback = null;
+                this.smokeBoostTimer = 0;
 
                 this.moveMarkers = [];
                 this.rainSplashes = [];
@@ -1281,6 +1282,10 @@
 
                 if (launchLog) {
                     this._spawnIncomingLog(emberCount);
+                    this.smokeBoostTimer = 6.5;
+                    for (let i = 0; i < 8; i++) {
+                        this._spawnChimneySmoke(false);
+                    }
                 }
             }
 
@@ -1882,20 +1887,24 @@
             _spawnChimneySmoke(initial = false) {
                 const s = this.scale;
                 const topY = this.chimineaBaseY - 295 * s;
+                const boosted = this.smokeBoostTimer > 0;
                 this.chimneySmokes.push({
-                    x: this.chimineaX + (Math.random() - 0.5) * 9 * s,
+                    x: this.chimineaX + (Math.random() - 0.5) * (boosted ? 13 : 9) * s,
                     y: initial ? topY - Math.random() * 90 * s : topY,
-                    vx: (4 + Math.random() * 8) * s,
-                    vy: -(16 + Math.random() * 14) * s,
-                    r: (5 + Math.random() * 6) * s,
-                    maxR: (22 + Math.random() * 18) * s,
-                    alpha: 0.14 + Math.random() * 0.12
+                    vx: ((boosted ? 6 : 4) + Math.random() * (boosted ? 12 : 8)) * s,
+                    vy: -((boosted ? 22 : 16) + Math.random() * (boosted ? 18 : 14)) * s,
+                    r: ((boosted ? 7 : 5) + Math.random() * (boosted ? 7 : 6)) * s,
+                    maxR: ((boosted ? 30 : 22) + Math.random() * (boosted ? 22 : 18)) * s,
+                    alpha: (boosted ? 0.24 : 0.14) + Math.random() * (boosted ? 0.16 : 0.12)
                 });
             }
 
             update() {
                 this.time += 0.016;
                 this.fireIntensity += (this.targetIntensity - this.fireIntensity) * 0.05;
+                if (this.smokeBoostTimer > 0) {
+                    this.smokeBoostTimer = Math.max(0, this.smokeBoostTimer - 0.016);
+                }
                 this.dog.happyBoost = Math.max(0.25, this.dog.happyBoost - 0.004);
                 this.dog.earTwitch = Math.max(0, this.dog.earTwitch - 0.025);
 
@@ -2425,6 +2434,10 @@
                         if (typeof this.onLogLandedCallback === 'function') {
                             this.onLogLandedCallback();
                         }
+                        this.smokeBoostTimer = Math.max(this.smokeBoostTimer, 7.0);
+                        for (let m = 0; m < 10; m++) {
+                            this._spawnChimneySmoke(false);
+                        }
                         this.incomingLogs.splice(i, 1);
                     }
                 }
@@ -2448,7 +2461,9 @@
                     }
                 }
 
-                if (this.chimneySmokes.length < 18 && Math.random() < 0.22) {
+                const maxSmoke = this.smokeBoostTimer > 0 ? 36 : 18;
+                const smokeSpawnChance = this.smokeBoostTimer > 0 ? 0.58 : 0.22;
+                if (this.chimneySmokes.length < maxSmoke && Math.random() < smokeSpawnChance) {
                     this._spawnChimneySmoke(false);
                 }
                 for (let i = this.chimneySmokes.length - 1; i >= 0; i--) {
@@ -3549,21 +3564,26 @@
                 }
 
                 for (let f = 0; f < 5; f++) {
-                    const fx = cx + (f - 2) * 11 * s + Math.sin(this.time * 8 + f * 1.7) * 4 * s;
-                    const fh = (36 + (2 - Math.abs(f - 2)) * 12) * s * fireScale;
-                    const fw = (14 + Math.sin(this.time * 13 + f) * 3) * s;
-                    const fy = mouthBotY - 18 * s + settleY * 0.5;
+                    const centerOffset = f - 2;
+                    const fx = cx + centerOffset * 10.5 * s + Math.sin(this.time * 8 + f * 1.7) * 4 * s;
+                    const fh = (34 + (2 - Math.abs(centerOffset)) * 12) * s * fireScale;
+                    const fw = (12.5 + Math.sin(this.time * 13 + f) * 2.5) * s;
+                    const fy = mouthBotY - 14 * s + settleY * 0.5;
+                    const baseRadius = fw * 0.78;
 
-                    const flameGrad = ctx.createLinearGradient(fx, fy, fx, fy - fh);
-                    flameGrad.addColorStop(0, 'rgba(255, 250, 210, 0.95)');
-                    flameGrad.addColorStop(0.45, 'rgba(255, 155, 35, 0.88)');
+                    const flameGrad = ctx.createLinearGradient(fx, fy + baseRadius * 0.4, fx, fy - fh);
+                    flameGrad.addColorStop(0, 'rgba(255, 248, 198, 0.94)');
+                    flameGrad.addColorStop(0.28, 'rgba(255, 184, 52, 0.88)');
+                    flameGrad.addColorStop(0.68, 'rgba(245, 108, 24, 0.62)');
                     flameGrad.addColorStop(1, 'rgba(235, 55, 15, 0)');
 
                     ctx.fillStyle = flameGrad;
                     ctx.beginPath();
-                    ctx.moveTo(fx - fw, fy);
-                    ctx.quadraticCurveTo(fx - fw * 0.8, fy - fh * 0.65, fx + Math.sin(this.time * 15 + f) * 5 * s, fy - fh);
-                    ctx.quadraticCurveTo(fx + fw * 0.8, fy - fh * 0.65, fx + fw, fy);
+                    ctx.moveTo(fx - fw, fy - baseRadius * 0.25);
+                    ctx.quadraticCurveTo(fx - fw * 0.95, fy - fh * 0.62, fx + Math.sin(this.time * 15 + f) * 5 * s, fy - fh);
+                    ctx.quadraticCurveTo(fx + fw * 0.95, fy - fh * 0.62, fx + fw, fy - baseRadius * 0.25);
+                    ctx.quadraticCurveTo(fx + fw * 0.65, fy + baseRadius * 0.85, fx, fy + baseRadius * 0.95);
+                    ctx.quadraticCurveTo(fx - fw * 0.65, fy + baseRadius * 0.85, fx - fw, fy - baseRadius * 0.25);
                     ctx.closePath();
                     ctx.fill();
                 }
