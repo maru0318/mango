@@ -154,7 +154,7 @@
             display: none;
         }
 
-        @media (min-width: 768px) {
+        @media (min-width: 920px) {
             .dock-scroll {
                 justify-content: center !important;
             }
@@ -298,11 +298,16 @@
     </div>
 
     <!-- 하단 컨트롤 독 (한 줄 가로 스크롤) -->
-    <footer id="bottomDock" class="ui-layer fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[96%] max-w-3xl pointer-events-none">
+    <footer id="bottomDock" class="ui-layer fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[96%] max-w-4xl pointer-events-none">
         <div class="dock-scroll hanji-panel rounded-3xl p-2 sm:p-2.5 flex items-center gap-2 pointer-events-auto">
             <button id="addLogBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>🪵</span>
                 <span>장작 넣기</span>
+            </button>
+
+            <button id="throwBallBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-lime-500/15 hover:bg-lime-500/25 border border-lime-400/35 text-xs sm:text-sm font-medium text-lime-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
+                <span>🎾</span>
+                <span>공 던지기</span>
             </button>
 
             <button id="feedChicksBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-400/35 text-xs sm:text-sm font-medium text-yellow-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
@@ -628,6 +633,26 @@
                 }
             }
 
+            playBallBounceSound(intensity = 1.0) {
+                if (!this.ctx || !this.isPlaying) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(240 + intensity * 120, now);
+                    osc.frequency.exponentialRampToValueAtTime(95, now + 0.09);
+                    gain.gain.setValueAtTime(0.11 * Math.min(1, intensity), now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+                    osc.connect(gain);
+                    gain.connect(this.masterGain);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } catch (err) {
+                    // 무시
+                }
+            }
+
             playChickChirpSound() {
                 if (!this.ctx || !this.isPlaying) return;
                 try {
@@ -780,7 +805,7 @@
                 this.fireIntensity = 1.0;
                 this.targetIntensity = 1.0;
 
-                this.timeOfDay = 'night'; // day | night
+                this.timeOfDay = 'night'; // day | sunset | night
                 this.weather = 'clear';   // clear | snow | rain
                 this.lightsOn = true;
                 this.showDogName = true;
@@ -858,6 +883,29 @@
                     { rx: 0.65, ry: 0.86 }
                 ];
                 this.onGwangbokTourChangeCallback = null;
+
+                // 테니스공 물어오기 놀이 상태
+                this.tennisBall = {
+                    active: false,
+                    state: 'flying', // flying | ground | carried | returning_idle
+                    x: 0,
+                    y: 0,
+                    z: 0,
+                    vz: 0,
+                    startX: 0,
+                    startY: 0,
+                    landX: 0,
+                    landY: 0,
+                    flightProgress: 0,
+                    carrier: null, // 'bangul' | 'gwangbok'
+                    returnStartX: 0,
+                    returnStartY: 0,
+                    returnTargetX: 0,
+                    returnTargetY: 0,
+                    spin: 0,
+                    idleTimer: 0
+                };
+                this.onBallEventCallback = null;
 
                 // 앞마당 복슬복슬한 흰 병아리 3마리 (모이를 줄 때마다 닭으로 성장)
                 this.chicks = [0.38, 0.44, 0.66].map((rx, idx) => {
@@ -1127,6 +1175,84 @@
                         alpha: 1.0
                     });
                 }
+            }
+
+            /**
+             * 앞마당에 테니스공을 던져 방울이와 광복이가 함께 달려가 물어오는 놀이 시작
+             */
+            throwTennisBall(targetX = null, targetY = null) {
+                const s = this.scale;
+                let dest;
+                if (targetX !== null && targetY !== null) {
+                    dest = this._clampToYardFloor(targetX, targetY);
+                } else {
+                    // 화로 주변을 피해 마당 빈 공간으로 공 착지점 선정
+                    const candidates = [
+                        { rx: 0.24 + Math.random() * 0.14, ry: 0.64 + Math.random() * 0.18 },
+                        { rx: 0.68 + Math.random() * 0.14, ry: 0.64 + Math.random() * 0.18 },
+                        { rx: 0.42 + Math.random() * 0.24, ry: 0.84 + Math.random() * 0.06 }
+                    ];
+                    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+                    dest = this._clampToYardFloor(this.width * pick.rx, this.height * pick.ry);
+                }
+
+                // 기존 광복이 산책 투어 중이었다면 자연스럽게 공 놀이로 전환
+                if (this.gwangbok && this.gwangbok.isWalkingTour) {
+                    this.gwangbok.isWalkingTour = false;
+                    if (typeof this.onGwangbokTourChangeCallback === 'function') {
+                        this.onGwangbokTourChangeCallback(false);
+                    }
+                }
+
+                const startX = this.width * 0.5;
+                const startY = this.height * 0.94;
+
+                this.tennisBall = {
+                    active: true,
+                    state: 'flying',
+                    x: startX,
+                    y: startY,
+                    z: 24 * s,
+                    vz: 0,
+                    startX,
+                    startY,
+                    landX: dest.x,
+                    landY: dest.y,
+                    flightProgress: 0,
+                    carrier: null,
+                    returnStartX: this.dog.x,
+                    returnStartY: this.dog.y,
+                    returnTargetX: dest.x,
+                    returnTargetY: dest.y,
+                    spin: 0,
+                    idleTimer: 0
+                };
+
+                // 방울이와 광복이가 동시에 신나서 공이 날아가는 방향을 바라보며 추격 준비
+                this.dog.earTwitch = 1.0;
+                this.dog.happyBoost = 0.95;
+                this.dog.targetX = dest.x;
+                this.dog.targetY = dest.y;
+                this.dog.isMoving = true;
+
+                if (this.gwangbok) {
+                    this.gwangbok.earTwitch = 1.0;
+                    this.gwangbok.happyBoost = 0.95;
+                    this.gwangbok.targetX = dest.x;
+                    this.gwangbok.targetY = dest.y;
+                    this.gwangbok.isMoving = true;
+                    this.triggerGwangbokBark();
+                }
+
+                this.moveMarkers.push({
+                    x: dest.x,
+                    y: dest.y,
+                    radius: 5 * s,
+                    maxRadius: 32 * s,
+                    alpha: 0.95
+                });
+
+                return dest;
             }
 
             triggerGwangbokBark() {
@@ -1561,6 +1687,131 @@
                     }
                 }
 
+                // 테니스공 물리 및 강아지 물어오기 업데이트
+                if (this.tennisBall && this.tennisBall.active) {
+                    const tb = this.tennisBall;
+                    const s = this.scale;
+                    tb.spin += 0.18;
+
+                    if (tb.state === 'flying') {
+                        tb.flightProgress += 0.026;
+                        const t = Math.min(1, tb.flightProgress);
+                        tb.x = tb.startX + (tb.landX - tb.startX) * t;
+                        tb.y = tb.startY + (tb.landY - tb.startY) * t;
+                        // 포물선 높이와 착지 후 바운스
+                        tb.z = Math.sin(t * Math.PI) * 115 * s;
+
+                        if (t >= 1) {
+                            tb.state = 'ground';
+                            tb.z = 16 * s;
+                            tb.vz = 75 * s;
+                            if (typeof this.onBallEventCallback === 'function') {
+                                this.onBallEventCallback('bounce', 1.0);
+                            }
+                        }
+                    } else if (tb.state === 'ground') {
+                        if (tb.z > 0 || tb.vz > 0) {
+                            tb.z += tb.vz * 0.016;
+                            tb.vz -= 420 * s * 0.016;
+                            if (tb.z <= 0) {
+                                tb.z = 0;
+                                if (Math.abs(tb.vz) > 22 * s) {
+                                    tb.vz = Math.abs(tb.vz) * 0.48;
+                                    if (typeof this.onBallEventCallback === 'function') {
+                                        this.onBallEventCallback('bounce', 0.45);
+                                    }
+                                } else {
+                                    tb.vz = 0;
+                                }
+                            }
+                        }
+
+                        // 방울이와 광복이가 공 위치로 함께 달려가 먼저 닿은 강아지가 공을 묾
+                        this.dog.targetX = tb.x;
+                        this.dog.targetY = tb.y;
+                        this.dog.isMoving = true;
+
+                        if (this.gwangbok) {
+                            this.gwangbok.targetX = tb.x;
+                            this.gwangbok.targetY = tb.y;
+                            this.gwangbok.isMoving = true;
+                        }
+
+                        const dBangul = Math.hypot(this.dog.x - tb.x, this.dog.y - tb.y);
+                        const dGwangbok = this.gwangbok ? Math.hypot(this.gwangbok.x - tb.x, this.gwangbok.y - tb.y) : Infinity;
+                        const catchRadius = 22 * s;
+
+                        if (dBangul <= catchRadius || dGwangbok <= catchRadius) {
+                            const winner = dBangul <= dGwangbok ? 'bangul' : 'gwangbok';
+                            tb.state = 'carried';
+                            tb.carrier = winner;
+                            tb.z = 0;
+
+                            if (winner === 'bangul') {
+                                const homePos = this._clampToYardFloor(this.width * 0.31, this.height * 0.81);
+                                this.dog.targetX = homePos.x;
+                                this.dog.targetY = homePos.y;
+                                this.dog.isMoving = true;
+                                this.dog.happyBoost = 1.0;
+
+                                if (this.gwangbok) {
+                                    const gbHome = this._clampToYardFloor(this.width * 0.74, this.height * 0.81);
+                                    this.gwangbok.targetX = gbHome.x;
+                                    this.gwangbok.targetY = gbHome.y;
+                                    this.gwangbok.isMoving = true;
+                                }
+                            } else {
+                                const gbHome = this._clampToYardFloor(this.width * 0.72, this.height * 0.81);
+                                this.gwangbok.targetX = gbHome.x;
+                                this.gwangbok.targetY = gbHome.y;
+                                this.gwangbok.isMoving = true;
+                                this.gwangbok.happyBoost = 1.0;
+                                this.triggerGwangbokBark();
+
+                                const homePos = this._clampToYardFloor(this.width * 0.29, this.height * 0.81);
+                                this.dog.targetX = homePos.x;
+                                this.dog.targetY = homePos.y;
+                                this.dog.isMoving = true;
+                            }
+
+                            if (typeof this.onBallEventCallback === 'function') {
+                                this.onBallEventCallback('caught', winner);
+                            }
+                        }
+                    } else if (tb.state === 'carried') {
+                        const carrierObj = tb.carrier === 'gwangbok' ? this.gwangbok : this.dog;
+                        if (carrierObj) {
+                            const mouthOffsetX = (carrierObj.facingDir || 1) * 16 * s;
+                            const mouthOffsetY = (carrierObj.isMoving ? -28 : -34) * s;
+                            tb.x = carrierObj.x + mouthOffsetX;
+                            tb.y = carrierObj.y + mouthOffsetY;
+
+                            if (!carrierObj.isMoving) {
+                                tb.state = 'returning_idle';
+                                tb.idleTimer = 3.2;
+                                tb.x = carrierObj.x + (carrierObj.facingDir || 1) * 18 * s;
+                                tb.y = carrierObj.y + 3 * s;
+                                carrierObj.happyBoost = 1.0;
+
+                                if (tb.carrier === 'gwangbok') {
+                                    this.petGwangbok();
+                                } else {
+                                    this.petDog();
+                                }
+
+                                if (typeof this.onBallEventCallback === 'function') {
+                                    this.onBallEventCallback('returned', tb.carrier);
+                                }
+                            }
+                        }
+                    } else if (tb.state === 'returning_idle') {
+                        tb.idleTimer -= 0.016;
+                        if (tb.idleTimer <= 0) {
+                            tb.active = false;
+                        }
+                    }
+                }
+
                 this.dog.blinkTimer -= 0.016;
                 if (this.dog.blinkTimer <= 0) {
                     this.dog.isBlinking = !this.dog.isBlinking;
@@ -1580,7 +1831,8 @@
                 const dogDirY = dogMoveLen > 1 ? dogMoveDy / dogMoveLen : 0;
 
                 if (this.dog.isMoving) {
-                    const speed = 105 * this.scale * 0.016;
+                    const isChasingBall = this.tennisBall && this.tennisBall.active && (this.tennisBall.state === 'flying' || this.tennisBall.state === 'ground');
+                    const speed = (isChasingBall ? 148 : 105) * this.scale * 0.016;
 
                     if (dogMoveLen <= speed || dogMoveLen < 1.5) {
                         this.dog.x = this.dog.targetX;
@@ -1592,7 +1844,7 @@
                         this.dog.x += (dogMoveDx / dogMoveLen) * speed;
                         this.dog.y += (dogMoveDy / dogMoveLen) * speed;
                         this.dog.facingDir = dogMoveDx >= 0 ? 1 : -1;
-                        this.dog.walkCycle += 0.26;
+                        this.dog.walkCycle += isChasingBall ? 0.34 : 0.26;
 
                         this.dog.stepSoundTimer -= 0.016;
                         if (this.dog.stepSoundTimer <= 0) {
@@ -1627,7 +1879,8 @@
                         const gdx = gb.targetX - gb.x;
                         const gdy = gb.targetY - gb.y;
                         const gdist = Math.hypot(gdx, gdy);
-                        const gspeed = (gb.isWalkingTour ? 88 : 98) * this.scale * 0.016;
+                        const isGbChasingBall = this.tennisBall && this.tennisBall.active && (this.tennisBall.state === 'flying' || this.tennisBall.state === 'ground');
+                        const gspeed = (isGbChasingBall ? 142 : (gb.isWalkingTour ? 88 : 98)) * this.scale * 0.016;
 
                         if (gdist <= gspeed || gdist < 1.5) {
                             gb.x = gb.targetX;
@@ -1652,7 +1905,7 @@
                             gb.x += (gdx / gdist) * gspeed;
                             gb.y += (gdy / gdist) * gspeed;
                             gb.facingDir = gdx >= 0 ? 1 : -1;
-                            gb.walkCycle += 0.24;
+                            gb.walkCycle += isGbChasingBall ? 0.32 : 0.24;
 
                             gb.stepSoundTimer -= 0.016;
                             if (gb.stepSoundTimer <= 0) {
@@ -1975,6 +2228,7 @@
                 if (!gbIsBehindChiminea) this._drawGwangbokDog(ctx);
                 for (const ck of frontChicks) this._drawChick(ctx, ck);
 
+                this._drawTennisBall(ctx);
                 this._drawIncomingLogs(ctx);
                 this._drawDogNameTag(ctx);
                 this._drawGwangbokNameTag(ctx);
@@ -2374,7 +2628,6 @@
 
             /**
              * 현관문이 열렸을 때 집 안에서 마당을 바라보는 말티즈 '봄이' 렌더링
-             * (27522.jpg 기반: 복슬복슬한 하얀 말티즈, 노란 잔꽃 프릴 원피스, 연분홍 리본 하네스, 반달 눈웃음·분홍 혀)
              */
             _drawBomiAtDoor(ctx, bx, by, s) {
                 const bm = this.bomi;
@@ -3581,6 +3834,90 @@
                 ctx.restore();
             }
 
+            /**
+             * 앞마당 테니스공 렌더링 (공중 궤적 그림자 + 형광 연두 테니스공)
+             */
+            _drawTennisBall(ctx) {
+                const tb = this.tennisBall;
+                if (!tb || !tb.active) return;
+                const s = this.scale;
+                const r = 6.2 * s;
+                const drawY = tb.y - tb.z;
+
+                ctx.save();
+
+                // 바닥 그림자 (공이 높을수록 작고 옅어짐)
+                const shadowScale = Math.max(0.45, 1 - tb.z / (170 * s));
+                ctx.fillStyle = `rgba(0, 0, 0, ${0.42 * shadowScale})`;
+                ctx.beginPath();
+                ctx.ellipse(tb.x, tb.y + 3 * s, r * 1.15 * shadowScale, r * 0.48 * shadowScale, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 테니스공 본체
+                ctx.translate(tb.x, drawY - r * 0.65);
+                ctx.rotate(tb.spin);
+
+                const ballGrad = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.15, 0, 0, r);
+                ballGrad.addColorStop(0, '#ecfccb');
+                ballGrad.addColorStop(0.55, '#a3e635');
+                ballGrad.addColorStop(1, '#65a30d');
+                ctx.fillStyle = ballGrad;
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 테니스공 흰색 곡선 솔기
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.lineWidth = 1.2 * s;
+                ctx.beginPath();
+                ctx.arc(-r * 0.55, 0, r * 0.72, -0.45 * Math.PI, 0.45 * Math.PI);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            /**
+             * 모은 달걀로 만든 따끈한 간식 접시 렌더링
+             */
+            _drawTreatPlates(ctx) {
+                if (!this.treatPlates || !this.treatPlates.length) return;
+                const s = this.scale;
+                ctx.save();
+                for (const pl of this.treatPlates) {
+                    const alpha = Math.min(1, pl.life / 0.8);
+                    ctx.globalAlpha = alpha;
+
+                    // 접시 그림자
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                    ctx.beginPath();
+                    ctx.ellipse(pl.x, pl.y + 2 * s, 14 * s, 4.8 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 하얀 도자기 소접시
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.ellipse(pl.x, pl.y, 13 * s, 4.4 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1 * s;
+                    ctx.stroke();
+
+                    // 접시 위 노릇한 계란말이/간식 큐브 3조각
+                    const bites = [
+                        { dx: -4, dy: -1.8 },
+                        { dx: 3.5, dy: -1.5 },
+                        { dx: 0, dy: -3.2 }
+                    ];
+                    bites.forEach((b) => {
+                        ctx.fillStyle = '#facc15';
+                        ctx.beginPath();
+                        ctx.roundRect((pl.x + b.dx * s) - 2.6 * s, (pl.y + b.dy * s) - 2 * s, 5.2 * s, 3.6 * s, 1.4 * s);
+                        ctx.fill();
+                    });
+                }
+                ctx.restore();
+            }
+
             _drawIncomingLogs(ctx) {
                 for (const log of this.incomingLogs) {
                     ctx.save();
@@ -3959,7 +4296,6 @@
                 const counterKey = 'total-visits';
                 const localFallbackKey = 'sansa_bulmeong_local_visits';
 
-                // 외부 HTML에서 열거나 새로고침할 때마다 카운트가 증가하도록 /up 엔드포인트 호출
                 const upUrl = `https://api.counterapi.dev/v1/${namespace}/${counterKey}/up`;
 
                 const parseCount = (data) => {
@@ -3989,12 +4325,9 @@
 
                     try {
                         localStorage.setItem(localFallbackKey, String(count));
-                    } catch (_) {
-                        // 샌드박스/file:// 스토리지 제한 무시
-                    }
+                    } catch (_) {}
                     countEl.textContent = count.toLocaleString('ko-KR');
                 } catch (err) {
-                    // CORS·오프라인·file:// 제한 시에도 no-cors 핑으로 서버 카운트를 올리고 로컬 표시를 갱신
                     try {
                         fetch(upUrl, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).catch(() => {});
                     } catch (_) {}
@@ -4029,6 +4362,19 @@
 
             renderer.gwangbok.barkCallback = () => {
                 soundEngine.playDogBarkSound(1.05);
+            };
+
+            renderer.onBallEventCallback = (eventType, payload) => {
+                if (eventType === 'bounce') {
+                    soundEngine.playBallBounceSound(payload);
+                } else if (eventType === 'caught') {
+                    const name = payload === 'gwangbok' ? '광복이' : '방울이';
+                    soundEngine.playDogHappyChime();
+                    showZenMessage(`${name}가 테니스공을 재빠르게 물고 자랑스럽게 돌아옵니다!`);
+                } else if (eventType === 'returned') {
+                    const name = payload === 'gwangbok' ? '광복이' : '방울이';
+                    showZenMessage(`${name}가 공을 가져다 놓고 꼬리를 흔들며 칭찬을 기다려요!`);
+                }
             };
 
             const walkGwangbokBtn = document.getElementById('walkGwangbokBtn');
@@ -4077,6 +4423,10 @@
                     eggBasketBadge.classList.remove('hidden');
                     eggBasketBadge.classList.add('inline-flex');
                     if (eggBasketSeparator) eggBasketSeparator.classList.remove('hidden');
+                } else {
+                    eggBasketBadge.classList.add('hidden');
+                    eggBasketBadge.classList.remove('inline-flex');
+                    if (eggBasketSeparator) eggBasketSeparator.classList.add('hidden');
                 }
             }
 
@@ -4098,10 +4448,10 @@
 
             const zenQuotes = [
                 '마당 바닥을 클릭해 방울이를 부르거나 화로를 터치해 불꽃을 피워보세요',
+                '공 던지기 버튼을 누르면 방울이와 광복이가 테니스공을 물러 달려갑니다',
                 '장작 넣기 버튼을 누르면 새 장작이 포물선을 그리며 화구로 들어갑니다',
                 '상단에서 낮·노을·밤 시간대와 맑음·눈·비 날씨를 바꿔보세요',
-                '마당을 누비는 방울이와 광복이, 모이를 먹고 닭으로 자라는 병아리들을 바라보세요',
-                '잠시 숨을 고르고, 붉게 피어오르는 불꽃의 온기에 마음을 맡겨보세요'
+                '다 자란 흰 닭이 낳은 달걀을 클릭해 마당 바구니에 모아보세요'
             ];
             let quoteIndex = 0;
             const zenQuoteEl = document.getElementById('zenQuoteText');
@@ -4337,6 +4687,13 @@
                 renderer.stokeFire(48, true);
                 soundEngine.triggerWoodBurst();
                 showZenMessage('새 장작이 날아들어 화구 안에 안착하며 불꽃이 피어오릅니다.');
+            });
+
+            document.getElementById('throwBallBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeAllSubPanels();
+                renderer.throwTennisBall();
+                showZenMessage('앞마당에 테니스공을 던졌습니다! 방울이와 광복이가 함께 달려갑니다.');
             });
 
             document.getElementById('feedChicksBtn').addEventListener('click', (e) => {
