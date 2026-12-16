@@ -5292,8 +5292,17 @@
                 }
 
                 if (renderer.isPointOnChiminea(clickX, clickY)) {
-                    renderer.stokeFire(32, true);
+                    if (renderer.woodPile && renderer.woodPile.remaining <= 0) {
+                        renderer.stokeFire(26, false);
+                        soundEngine.triggerWoodBurst();
+                        showZenMessage('화롯불 옆 장작더미가 비어 새 장작을 가져오는 중이에요. 잠시 후 다시 넣어보세요!');
+                        return;
+                    }
+                    renderer.stokeFire(24, false);
+                    renderer._spawnIncomingLog(48, true);
                     soundEngine.triggerWoodBurst();
+                    const left = renderer.woodPile ? renderer.woodPile.remaining : 0;
+                    showZenMessage(`장작더미에서 장작 1개를 꺼내 화로로 던졌습니다! (남은 장작 ${left}개)`);
                     return;
                 }
 
