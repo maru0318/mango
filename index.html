@@ -860,7 +860,10 @@
                     targetLook: 0.75,
                     nextLookSwitch: 3.0,
                     stepSoundTimer: 0,
-                    stepCallback: null
+                    stepCallback: null,
+                    snowPlayTimer: 0.6,
+                    snowPlayPause: 0,
+                    snowPuffTimer: 0
                 };
 
                 // 오른쪽 반려견 '광복이'
@@ -883,7 +886,10 @@
                     barkPulse: 0,
                     barkCallback: null,
                     isWalkingTour: false,
-                    tourIndex: 0
+                    tourIndex: 0,
+                    snowPlayTimer: 0.9,
+                    snowPlayPause: 0,
+                    snowPuffTimer: 0
                 };
 
                 this.gwangbokWalkRoute = [
@@ -971,6 +977,8 @@
                 this.onLogLandedCallback = null;
 
                 this.moveMarkers = [];
+                this.rainSplashes = [];
+                this.snowPuffs = [];
                 this.loveHearts = [];
                 this.sparkles = [];
                 this.chickFeeds = [];
@@ -1072,6 +1080,108 @@
 
             setWeather(weatherType) {
                 this.weather = weatherType;
+                if (weatherType !== 'rain') {
+                    this.rainSplashes = [];
+                }
+                if (weatherType === 'snow') {
+                    this._startSnowFrolic();
+                } else {
+                    this.snowPuffs = [];
+                }
+            }
+
+            /**
+             * 눈 오는 날 방울이와 광복이가 신나서 마당을 뛰어놀기 시작
+             */
+            _startSnowFrolic() {
+                const s = this.scale;
+                if (this.dog) {
+                    this.dog.happyBoost = 1.0;
+                    this.dog.earTwitch = 1.0;
+                    this.dog.snowPlayTimer = 0.05;
+                    this.dog.snowPlayPause = 0;
+                    this._pickSnowFrolicTarget('bangul');
+                    for (let i = 0; i < 4; i++) {
+                        this.loveHearts.push({
+                            x: this.dog.x + (Math.random() - 0.5) * 32 * s,
+                            y: this.dog.y - (46 + Math.random() * 14) * s,
+                            vx: (Math.random() - 0.5) * 14 * s,
+                            vy: -(20 + Math.random() * 16) * s,
+                            size: (10 + Math.random() * 4) * s,
+                            alpha: 1.0,
+                            phase: Math.random() * Math.PI * 2
+                        });
+                    }
+                }
+                if (this.gwangbok) {
+                    this.gwangbok.happyBoost = 1.0;
+                    this.gwangbok.earTwitch = 1.0;
+                    this.gwangbok.snowPlayTimer = 0.1;
+                    this.gwangbok.snowPlayPause = 0;
+                    this._pickSnowFrolicTarget('gwangbok');
+                    this.triggerGwangbokBark();
+                    for (let i = 0; i < 4; i++) {
+                        this.loveHearts.push({
+                            x: this.gwangbok.x + (Math.random() - 0.5) * 32 * s,
+                            y: this.gwangbok.y - (46 + Math.random() * 14) * s,
+                            vx: (Math.random() - 0.5) * 14 * s,
+                            vy: -(20 + Math.random() * 16) * s,
+                            size: (10 + Math.random() * 4) * s,
+                            alpha: 1.0,
+                            phase: Math.random() * Math.PI * 2
+                        });
+                    }
+                }
+            }
+
+            _pickSnowFrolicTarget(who) {
+                const s = this.scale;
+                let dest;
+                if (who === 'bangul') {
+                    // 방울이는 주로 왼쪽~중앙 앞마당에서 활발히 뛰어놈
+                    const rx = 0.16 + Math.random() * 0.34;
+                    const ry = 0.61 + Math.random() * 0.28;
+                    dest = this._clampToYardFloor(this.width * rx, this.height * ry);
+                    // 화로 바로 앞 중앙과 너무 겹치지 않도록 살짝 비켜줌
+                    if (Math.hypot(dest.x - this.chimineaX, dest.y - this.chimineaBaseY) < 72 * s) {
+                        dest = this._clampToYardFloor(this.chimineaX - 95 * s, dest.y);
+                    }
+                    this.dog.targetX = dest.x;
+                    this.dog.targetY = dest.y;
+                    this.dog.isMoving = true;
+                    this.dog.earTwitch = 1.0;
+                    this.dog.happyBoost = 0.95;
+                } else if (who === 'gwangbok' && this.gwangbok) {
+                    // 광복이는 주로 오른쪽~중앙 앞마당에서 신나게 뛰어놈
+                    const rx = 0.54 + Math.random() * 0.32;
+                    const ry = 0.61 + Math.random() * 0.28;
+                    dest = this._clampToYardFloor(this.width * rx, this.height * ry);
+                    if (Math.hypot(dest.x - this.chimineaX, dest.y - this.chimineaBaseY) < 72 * s) {
+                        dest = this._clampToYardFloor(this.chimineaX + 95 * s, dest.y);
+                    }
+                    this.gwangbok.targetX = dest.x;
+                    this.gwangbok.targetY = dest.y;
+                    this.gwangbok.isMoving = true;
+                    this.gwangbok.earTwitch = 1.0;
+                    this.gwangbok.happyBoost = 0.95;
+                }
+            }
+
+            _spawnSnowPuff(x, y) {
+                const s = this.scale;
+                for (let i = 0; i < 4; i++) {
+                    if (this.snowPuffs.length > 75) {
+                        this.snowPuffs.shift();
+                    }
+                    this.snowPuffs.push({
+                        x: x + (Math.random() - 0.5) * 16 * s,
+                        y: y + (Math.random() - 0.5) * 5 * s,
+                        vx: (Math.random() - 0.5) * 32 * s,
+                        vy: -(16 + Math.random() * 22) * s,
+                        r: (1.6 + Math.random() * 2.0) * s,
+                        alpha: 0.85
+                    });
+                }
             }
 
             toggleLights() {
@@ -1291,7 +1401,6 @@
                 if (targetX !== null && targetY !== null) {
                     dest = this._clampToYardFloor(targetX, targetY);
                 } else {
-                    // 화로 주변을 피해 마당 빈 공간으로 공 착지점 선정
                     const candidates = [
                         { rx: 0.24 + Math.random() * 0.14, ry: 0.64 + Math.random() * 0.18 },
                         { rx: 0.68 + Math.random() * 0.14, ry: 0.64 + Math.random() * 0.18 },
@@ -1301,7 +1410,6 @@
                     dest = this._clampToYardFloor(this.width * pick.rx, this.height * pick.ry);
                 }
 
-                // 기존 광복이 산책 투어 중이었다면 자연스럽게 공 놀이로 전환
                 if (this.gwangbok && this.gwangbok.isWalkingTour) {
                     this.gwangbok.isWalkingTour = false;
                     if (typeof this.onGwangbokTourChangeCallback === 'function') {
@@ -1333,7 +1441,6 @@
                     idleTimer: 0
                 };
 
-                // 방울이와 광복이가 동시에 신나서 공이 날아가는 방향을 바라보며 추격 준비
                 this.dog.earTwitch = 1.0;
                 this.dog.happyBoost = 0.95;
                 this.dog.targetX = dest.x;
@@ -1436,7 +1543,6 @@
                 this.dog.earTwitch = 1.0;
                 this.triggerGwangbokBark();
 
-                // 방울이가 이동할 때: 진행 방향 앞쪽에 있는 병아리는 방울이가 지나갈 때까지 멈춰있다가 지나가면 따라다님
                 if (this.chicks && this.chicks.length) {
                     const dirX = moveDist > 1 ? moveDx / moveDist : 1;
                     const dirY = moveDist > 1 ? moveDy / moveDist : 0;
@@ -1459,7 +1565,6 @@
                         const alongMove = relX * dirX + relY * dirY;
                         const perpDist = Math.abs(-relX * dirY + relY * dirX);
 
-                        // 방울이 진행 방향 앞쪽(alongMove > 6px)에 병아리가 있으면 일단 가만히 대기
                         const isAheadOfDog = moveDist > 8 && alongMove > 6 * this.scale && perpDist < 95 * this.scale;
 
                         ck.followSlotIndex = idx;
@@ -1708,6 +1813,7 @@
                     this.rainDrops.push({
                         x: Math.random(),
                         y: Math.random(),
+                        landY: 0.58 + Math.random() * 0.40,
                         len: 12 + Math.random() * 14,
                         vx: -1.4 - Math.random() * 0.8,
                         vy: 9.5 + Math.random() * 5.5,
@@ -1726,6 +1832,22 @@
                         phase: Math.random() * Math.PI * 2
                     });
                 }
+            }
+
+            _spawnRainSplash(x, y) {
+                const s = this.scale;
+                if (this.rainSplashes.length > 90) {
+                    this.rainSplashes.shift();
+                }
+                this.rainSplashes.push({
+                    x,
+                    y,
+                    radius: 1.5 * s,
+                    maxRadius: (11 + Math.random() * 8) * s,
+                    alpha: 0.48 + Math.random() * 0.22,
+                    dropletHeight: (4 + Math.random() * 4) * s,
+                    dropletProgress: 0
+                });
             }
 
             _initParticles() {
@@ -1803,7 +1925,6 @@
                         const t = Math.min(1, tb.flightProgress);
                         tb.x = tb.startX + (tb.landX - tb.startX) * t;
                         tb.y = tb.startY + (tb.landY - tb.startY) * t;
-                        // 포물선 높이와 착지 후 바운스
                         tb.z = Math.sin(t * Math.PI) * 115 * s;
 
                         if (t >= 1) {
@@ -1831,7 +1952,6 @@
                             }
                         }
 
-                        // 방울이와 광복이가 공 위치로 함께 달려가 먼저 닿은 강아지가 공을 묾
                         this.dog.targetX = tb.x;
                         this.dog.targetY = tb.y;
                         this.dog.isMoving = true;
@@ -1929,6 +2049,19 @@
                 }
                 this.dog.lookAtViewer += (this.dog.targetLook - this.dog.lookAtViewer) * 0.06;
 
+                const isSnowFrolic = this.weather === 'snow' && !(this.tennisBall && this.tennisBall.active);
+
+                // 눈 오는 날 방울이 자율 신남 뛰어놀기 타이머
+                if (isSnowFrolic) {
+                    this.dog.happyBoost = Math.max(this.dog.happyBoost, 0.85);
+                    if (!this.dog.isMoving) {
+                        this.dog.snowPlayPause -= 0.016;
+                        if (this.dog.snowPlayPause <= 0) {
+                            this._pickSnowFrolicTarget('bangul');
+                        }
+                    }
+                }
+
                 const dogMoveDx = this.dog.targetX - this.dog.x;
                 const dogMoveDy = this.dog.targetY - this.dog.y;
                 const dogMoveLen = Math.hypot(dogMoveDx, dogMoveDy);
@@ -1937,19 +2070,31 @@
 
                 if (this.dog.isMoving) {
                     const isChasingBall = this.tennisBall && this.tennisBall.active && (this.tennisBall.state === 'flying' || this.tennisBall.state === 'ground');
-                    const speed = (isChasingBall ? 148 : 105) * this.scale * 0.016;
+                    const speed = (isChasingBall ? 148 : (isSnowFrolic ? 132 : 105)) * this.scale * 0.016;
 
                     if (dogMoveLen <= speed || dogMoveLen < 1.5) {
                         this.dog.x = this.dog.targetX;
                         this.dog.y = this.dog.targetY;
                         this.dog.isMoving = false;
                         this.dog.facingDir = (this.chimineaX >= this.dog.x) ? 1 : -1;
-                        this.dog.happyBoost = 0.72;
+                        this.dog.happyBoost = isSnowFrolic ? 1.0 : 0.72;
+                        if (isSnowFrolic) {
+                            this.dog.snowPlayPause = 0.25 + Math.random() * 0.55;
+                            this._spawnSnowPuff(this.dog.x, this.dog.y);
+                        }
                     } else {
                         this.dog.x += (dogMoveDx / dogMoveLen) * speed;
                         this.dog.y += (dogMoveDy / dogMoveLen) * speed;
                         this.dog.facingDir = dogMoveDx >= 0 ? 1 : -1;
-                        this.dog.walkCycle += isChasingBall ? 0.34 : 0.26;
+                        this.dog.walkCycle += isChasingBall ? 0.34 : (isSnowFrolic ? 0.32 : 0.26);
+
+                        if (isSnowFrolic) {
+                            this.dog.snowPuffTimer -= 0.016;
+                            if (this.dog.snowPuffTimer <= 0) {
+                                this.dog.snowPuffTimer = 0.14;
+                                this._spawnSnowPuff(this.dog.x, this.dog.y + 2 * this.scale);
+                            }
+                        }
 
                         this.dog.stepSoundTimer -= 0.016;
                         if (this.dog.stepSoundTimer <= 0) {
@@ -1966,6 +2111,20 @@
                     const gb = this.gwangbok;
                     gb.happyBoost = Math.max(0.25, gb.happyBoost - 0.004);
                     gb.earTwitch = Math.max(0, gb.earTwitch - 0.025);
+
+                    const isGbSnowFrolic = isSnowFrolic && !gb.isWalkingTour;
+                    if (isGbSnowFrolic) {
+                        gb.happyBoost = Math.max(gb.happyBoost, 0.85);
+                        if (!gb.isMoving) {
+                            gb.snowPlayPause -= 0.016;
+                            if (gb.snowPlayPause <= 0) {
+                                this._pickSnowFrolicTarget('gwangbok');
+                                if (Math.random() < 0.28) {
+                                    this.triggerGwangbokBark();
+                                }
+                            }
+                        }
+                    }
 
                     if (gb.barkTimer > 0) {
                         gb.barkTimer = Math.max(0, gb.barkTimer - 0.016);
@@ -1985,14 +2144,19 @@
                         const gdy = gb.targetY - gb.y;
                         const gdist = Math.hypot(gdx, gdy);
                         const isGbChasingBall = this.tennisBall && this.tennisBall.active && (this.tennisBall.state === 'flying' || this.tennisBall.state === 'ground');
-                        const gspeed = (isGbChasingBall ? 142 : (gb.isWalkingTour ? 88 : 98)) * this.scale * 0.016;
+                        const gspeed = (isGbChasingBall ? 142 : (gb.isWalkingTour ? 88 : (isGbSnowFrolic ? 128 : 98))) * this.scale * 0.016;
 
                         if (gdist <= gspeed || gdist < 1.5) {
                             gb.x = gb.targetX;
                             gb.y = gb.targetY;
                             gb.isMoving = false;
                             gb.facingDir = (this.chimineaX >= gb.x) ? 1 : -1;
-                            gb.happyBoost = 0.65;
+                            gb.happyBoost = isGbSnowFrolic ? 1.0 : 0.65;
+
+                            if (isGbSnowFrolic) {
+                                gb.snowPlayPause = 0.28 + Math.random() * 0.6;
+                                this._spawnSnowPuff(gb.x, gb.y);
+                            }
 
                             if (gb.isWalkingTour) {
                                 gb.tourIndex = (gb.tourIndex + 1) % this.gwangbokWalkRoute.length;
@@ -2010,7 +2174,15 @@
                             gb.x += (gdx / gdist) * gspeed;
                             gb.y += (gdy / gdist) * gspeed;
                             gb.facingDir = gdx >= 0 ? 1 : -1;
-                            gb.walkCycle += isGbChasingBall ? 0.32 : 0.24;
+                            gb.walkCycle += isGbChasingBall ? 0.32 : (isGbSnowFrolic ? 0.31 : 0.24);
+
+                            if (isGbSnowFrolic) {
+                                gb.snowPuffTimer -= 0.016;
+                                if (gb.snowPuffTimer <= 0) {
+                                    gb.snowPuffTimer = 0.14;
+                                    this._spawnSnowPuff(gb.x, gb.y + 2 * this.scale);
+                                }
+                            }
 
                             gb.stepSoundTimer -= 0.016;
                             if (gb.stepSoundTimer <= 0) {
@@ -2032,7 +2204,6 @@
                             ck.peckTimer = Math.max(0, ck.peckTimer - 0.016);
                         }
 
-                        // 성장도 100%가 된 성체 흰 닭은 주기적으로 마당에 하얀 달걀을 낳음
                         if ((ck.targetGrowth || 0) >= 1 && (ck.growthLevel || 0) >= 0.96) {
                             ck.eggCooldown = (ck.eggCooldown ?? 8) - 0.016;
                             if (ck.eggCooldown <= 0) {
@@ -2043,7 +2214,6 @@
                             }
                         }
 
-                        // 방울이보다 앞에 있어서 대기 중인 병아리는 방울이가 지나갔는지 확인
                         if (ck.waitingForDogPass && ck.eatingBurst <= 0) {
                             ck.isMoving = false;
                             const ckRelX = ck.x - this.dog.x;
@@ -2058,7 +2228,6 @@
                             continue;
                         }
 
-                        // 방울이를 따라가는 중일 때는 방울이 뒤쪽 슬롯을 갱신
                         if (ck.isFollowingDog && ck.eatingBurst <= 0) {
                             const trailDirX = this.dog.isMoving
                                 ? (dogMoveDx >= 0 ? -1 : 1)
@@ -2302,6 +2471,29 @@
                     }
                 }
 
+                // 빗방울 바닥 파문 업데이트
+                for (let i = this.rainSplashes.length - 1; i >= 0; i--) {
+                    const sp = this.rainSplashes[i];
+                    sp.radius += 26 * this.scale * 0.016;
+                    sp.alpha -= 0.85 * 0.016;
+                    sp.dropletProgress = Math.min(1, sp.dropletProgress + 2.8 * 0.016);
+                    if (sp.alpha <= 0 || sp.radius >= sp.maxRadius) {
+                        this.rainSplashes.splice(i, 1);
+                    }
+                }
+
+                // 눈 오는 날 강아지 발자국 눈가루 흩날림 업데이트
+                for (let i = this.snowPuffs.length - 1; i >= 0; i--) {
+                    const pf = this.snowPuffs[i];
+                    pf.x += pf.vx * 0.016;
+                    pf.y += pf.vy * 0.016;
+                    pf.vy += 45 * this.scale * 0.016;
+                    pf.alpha -= 1.35 * 0.016;
+                    if (pf.alpha <= 0) {
+                        this.snowPuffs.splice(i, 1);
+                    }
+                }
+
                 for (let i = this.loveHearts.length - 1; i >= 0; i--) {
                     const hr = this.loveHearts[i];
                     hr.x += (hr.vx + Math.cos(this.time * 4 + hr.phase) * 10 * this.scale) * 0.016;
@@ -2333,9 +2525,13 @@
                     for (const rd of this.rainDrops) {
                         rd.x += (rd.vx * this.scale) / Math.max(1, this.width);
                         rd.y += (rd.vy * this.scale) / Math.max(1, this.height);
-                        if (rd.y > 1.02 || rd.x < -0.05) {
+                        if (rd.y >= rd.landY || rd.x < -0.05) {
+                            if (rd.y >= rd.landY && rd.x >= 0.02 && rd.x <= 0.98) {
+                                this._spawnRainSplash(rd.x * this.width, rd.landY * this.height);
+                            }
                             rd.x = Math.random() * 1.12;
                             rd.y = -0.04;
+                            rd.landY = 0.58 + Math.random() * 0.40;
                         }
                     }
                 }
@@ -2364,6 +2560,8 @@
                 this._drawSkyByTimeAndWeather(ctx, w, h);
                 this._drawYardBackgroundBuildings(ctx, w, h);
                 this._drawConcreteYard(ctx, w, h);
+                this._drawRainSplashes(ctx);
+                this._drawSnowPuffs(ctx);
                 this._drawMoveMarkers(ctx);
                 this._drawChickFeeds(ctx);
                 this._drawLaidEggs(ctx);
@@ -2561,7 +2759,6 @@
                     this.frontDoor.h = doorH;
                 }
 
-                // 현관문 안쪽 따뜻한 거실 배경 및 '봄이' 렌더링
                 if (openAmt > 0.02) {
                     ctx.save();
                     ctx.beginPath();
@@ -2589,11 +2786,9 @@
                     ctx.fillStyle = lampGlow;
                     ctx.fillRect(mainDoorX, mainDoorY, mainDoorW, mainDoorH);
 
-                    // 현관 바닥 매트
                     ctx.fillStyle = '#57534e';
                     ctx.fillRect(mainDoorX, mainDoorY + mainDoorH - 12 * s, mainDoorW, 12 * s);
 
-                    // 문틈 너머 마당을 바라보는 말티즈 '봄이'
                     const bomiX = mainDoorX + mainDoorW * 0.48;
                     const bomiY = mainDoorY + mainDoorH - 7 * s;
                     if (this.bomi) {
@@ -2603,7 +2798,6 @@
                     this._drawBomiAtDoor(ctx, bomiX, bomiY, s * 0.88);
                     ctx.restore();
 
-                    // 열린 문틈에서 마당 계단으로 쏟아지는 따뜻한 실내 불빛
                     const spillGrad = ctx.createLinearGradient(mainDoorX, mainDoorY + mainDoorH, mainDoorX, mainDoorY + mainDoorH + 28 * s);
                     spillGrad.addColorStop(0, `rgba(254, 240, 138, ${(isDay ? 0.14 : 0.34) * openAmt})`);
                     spillGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
@@ -2617,7 +2811,6 @@
                     ctx.fill();
                 }
 
-                // 오른쪽 경첩 기준으로 안쪽으로 스르르 열리는 현관문 짝
                 const doorPanelW = Math.max(4 * s, mainDoorW * (1 - openAmt * 0.84));
                 const doorPanelX = mainDoorX + (mainDoorW - doorPanelW);
                 ctx.fillStyle = openAmt > 0.1 ? '#d1d5db' : '#eceff3';
@@ -2632,14 +2825,12 @@
                         ctx.lineTo(doorPanelX + doorPanelW - 3 * s, ly);
                         ctx.stroke();
                     }
-                    // 문손잡이
                     ctx.fillStyle = '#4b5563';
                     ctx.beginPath();
                     ctx.arc(doorPanelX + 4.5 * s, mainDoorY + mainDoorH * 0.54, 2.2 * s, 0, Math.PI * 2);
                     ctx.fill();
                 }
 
-                // 문이 열렸을 때 '봄이' 이름표 표시
                 if (openAmt > 0.55 && this.showDogName && this.bomi) {
                     this._drawBomiNameTag(ctx, this.bomi.x, mainDoorY - 12 * s, s);
                 }
@@ -2674,7 +2865,6 @@
                 drawBrickWindow(houseX + w * 0.24, houseY + 26 * s, 54 * s, 44 * s, false);
                 drawBrickWindow(houseX + w * 0.36, houseY + 28 * s, 48 * s, 40 * s, true);
 
-                // 오른쪽 벽 구석에 둥근 벽시계 배치
                 const clockX = Math.min(houseX + houseW - 34 * s, w * 0.90);
                 const clockY = houseY + 42 * s;
                 this._drawRoundWallClock(ctx, clockX, clockY, 22 * s, s, isDay);
@@ -2693,15 +2883,11 @@
                 ctx.fillRect(tblX + 8 * s, tblY + 18 * s, 10 * s, 20 * s);
                 ctx.fillRect(tblX + 66 * s, tblY + 18 * s, 10 * s, 20 * s);
 
-                // 집 옆 크리스마스 트리 렌더링
                 this._drawChristmasTree(ctx, w * 0.145, horizonY + 10 * s, s, isDay);
 
                 ctx.restore();
             }
 
-            /**
-             * 오른쪽 벽 구석에 걸린 둥근 벽시계 렌더링
-             */
             _drawRoundWallClock(ctx, cx, cy, r, s, isDay) {
                 const now = new Date();
                 const sec = now.getSeconds() + now.getMilliseconds() / 1000;
@@ -2710,13 +2896,11 @@
 
                 ctx.save();
 
-                // 시계 뒤 은은한 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
                 ctx.beginPath();
                 ctx.arc(cx + 1.5 * s, cy + 2.5 * s, r + 2.2 * s, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 외곽 원형 프레임
                 ctx.fillStyle = isDay ? '#5c3a21' : '#3b2414';
                 ctx.beginPath();
                 ctx.arc(cx, cy, r + 2.2 * s, 0, Math.PI * 2);
@@ -2728,13 +2912,11 @@
                 ctx.arc(cx, cy, r + 1.4 * s, 0, Math.PI * 2);
                 ctx.stroke();
 
-                // 문자판 배경
                 ctx.fillStyle = isDay ? '#fffdf7' : '#f4efe2';
                 ctx.beginPath();
                 ctx.arc(cx, cy, r - 0.8 * s, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 12시간 눈금
                 for (let i = 0; i < 12; i++) {
                     const ang = (i * Math.PI) / 6 - Math.PI / 2;
                     const innerR = i % 3 === 0 ? r * 0.66 : r * 0.76;
@@ -2748,7 +2930,6 @@
                     ctx.stroke();
                 }
 
-                // 시침
                 const hrAngle = (hr * Math.PI) / 6 - Math.PI / 2;
                 ctx.strokeStyle = '#1c1917';
                 ctx.lineWidth = Math.max(1.8, 2.5 * s);
@@ -2758,7 +2939,6 @@
                 ctx.lineTo(cx + Math.cos(hrAngle) * r * 0.48, cy + Math.sin(hrAngle) * r * 0.48);
                 ctx.stroke();
 
-                // 분침
                 const minAngle = (min * Math.PI) / 30 - Math.PI / 2;
                 ctx.strokeStyle = '#292524';
                 ctx.lineWidth = Math.max(1.4, 1.9 * s);
@@ -2767,7 +2947,6 @@
                 ctx.lineTo(cx + Math.cos(minAngle) * r * 0.72, cy + Math.sin(minAngle) * r * 0.72);
                 ctx.stroke();
 
-                // 초침
                 const secAngle = (sec * Math.PI) / 30 - Math.PI / 2;
                 ctx.strokeStyle = '#dc2626';
                 ctx.lineWidth = Math.max(0.9, 1.1 * s);
@@ -2776,7 +2955,6 @@
                 ctx.lineTo(cx + Math.cos(secAngle) * r * 0.80, cy + Math.sin(secAngle) * r * 0.80);
                 ctx.stroke();
 
-                // 중심 축
                 ctx.fillStyle = '#b45309';
                 ctx.beginPath();
                 ctx.arc(cx, cy, Math.max(1.8, 2.4 * s), 0, Math.PI * 2);
@@ -2785,9 +2963,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 현관문이 열렸을 때 집 안에서 마당을 바라보는 말티즈 '봄이' 렌더링
-             */
             _drawBomiAtDoor(ctx, bx, by, s) {
                 const bm = this.bomi;
                 if (!bm) return;
@@ -2797,13 +2972,11 @@
                 ctx.save();
                 ctx.translate(bx, by - happyBounce);
 
-                // 발밑 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
                 ctx.beginPath();
                 ctx.ellipse(0, 2 * s, 16 * s, 4.5 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 뒤쪽 복슬복슬한 흰 꼬리
                 ctx.save();
                 ctx.translate(-11 * s, -15 * s);
                 ctx.rotate(-0.4 + tailWag);
@@ -2813,7 +2986,6 @@
                 ctx.fill();
                 ctx.restore();
 
-                // 하얀 곱슬 다리 2쌍
                 const drawFluffyLeg = (lx) => {
                     ctx.fillStyle = '#f8fafc';
                     ctx.beginPath();
@@ -2827,7 +2999,6 @@
                 drawFluffyLeg(-6.2 * s);
                 drawFluffyLeg(6.2 * s);
 
-                // 노란 잔꽃무늬 크림 프릴 원피스 몸통
                 const dressGrad = ctx.createLinearGradient(0, -25 * s, 0, -7 * s);
                 dressGrad.addColorStop(0, '#fefce8');
                 dressGrad.addColorStop(1, '#fef9c3');
@@ -2840,7 +3011,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 원피스 치맛단 노란 파이핑
                 ctx.strokeStyle = '#eab308';
                 ctx.lineWidth = 1.3 * s;
                 ctx.beginPath();
@@ -2848,7 +3018,6 @@
                 ctx.quadraticCurveTo(0, -6 * s, 13.2 * s, -8.4 * s);
                 ctx.stroke();
 
-                // 원피스 위 노란 잔꽃 무늬 점들
                 const flowers = [
                     { fx: -6, fy: -18 }, { fx: 5, fy: -19 },
                     { fx: -8, fy: -12 }, { fx: 0, fy: -13 }, { fx: 7.5, fy: -12 }
@@ -2864,7 +3033,6 @@
                     ctx.fill();
                 });
 
-                // 어깨 프릴 날개 소매
                 ctx.fillStyle = '#fefce8';
                 ctx.strokeStyle = '#facc15';
                 ctx.lineWidth = 1.0 * s;
@@ -2877,7 +3045,6 @@
                 ctx.fill();
                 ctx.stroke();
 
-                // 연분홍 하네스 스트랩 & 리본
                 ctx.strokeStyle = '#d8a4b1';
                 ctx.lineWidth = 2.2 * s;
                 ctx.beginPath();
@@ -2885,7 +3052,6 @@
                 ctx.quadraticCurveTo(0, -18 * s, 8.5 * s, -21.5 * s);
                 ctx.stroke();
 
-                // 가슴 중앙 베이지·연분홍 리본
                 ctx.fillStyle = '#d6bdb2';
                 ctx.beginPath();
                 ctx.moveTo(0, -19.2 * s);
@@ -2898,19 +3064,16 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 말티즈 머리 (살짝 갸우뚱하며 마당을 바라봄)
                 ctx.save();
                 ctx.translate(0, -33.5 * s);
                 ctx.rotate(bm.headTilt);
 
-                // 양옆 복슬복슬하게 늘어진 말티즈 귀 털
                 ctx.fillStyle = '#f1f5f9';
                 ctx.beginPath();
                 ctx.ellipse(-11.5 * s, 1.5 * s, 5.2 * s, 9.2 * s, 0.22, 0, Math.PI * 2);
                 ctx.ellipse(11.5 * s, 1.5 * s, 5.2 * s, 9.2 * s, -0.22, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 둥글고 복슬복슬한 하얀 머리 본체
                 const headGrad = ctx.createRadialGradient(-2 * s, -3 * s, 2 * s, 0, 0, 14 * s);
                 headGrad.addColorStop(0, '#ffffff');
                 headGrad.addColorStop(0.8, '#f8fafc');
@@ -2920,14 +3083,12 @@
                 ctx.ellipse(0, 0, 12.6 * s, 11.2 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 정수리 보송보송한 잔털 포인트
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
                 ctx.arc(-2 * s, -10.5 * s, 3.2 * s, 0, Math.PI * 2);
                 ctx.arc(2.2 * s, -10.2 * s, 3.0 * s, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 반달 모양으로 활짝 웃는 눈
                 if (bm.isBlinking || bm.happyBoost > 0.72) {
                     ctx.strokeStyle = '#1e1b18';
                     ctx.lineWidth = 1.8 * s;
@@ -2952,13 +3113,11 @@
                     ctx.fill();
                 }
 
-                // 까만 동그란 코
                 ctx.fillStyle = '#141210';
                 ctx.beginPath();
                 ctx.ellipse(0, 1.8 * s, 2.6 * s, 2.0 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 활짝 벌린 입과 귀여운 분홍 혀
                 ctx.fillStyle = '#3f1d24';
                 ctx.beginPath();
                 ctx.arc(0, 4.2 * s, 3.1 * s, 0.08 * Math.PI, 0.92 * Math.PI);
@@ -2996,9 +3155,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 집 옆에 놓인 크리스마스 트리 (전구·오너먼트·꼭대기 별 포함)
-             */
             _drawChristmasTree(ctx, tx, baseY, s, isDay) {
                 ctx.save();
 
@@ -3212,15 +3368,6 @@
                 ctx.beginPath();
                 ctx.ellipse(fx, fy + 30 * this.scale, 285 * this.scale, 110 * this.scale, 0, 0, Math.PI * 2);
                 ctx.fill();
-
-                if (isWet) {
-                    const wetSheen = ctx.createLinearGradient(w * 0.25, floorY, w * 0.85, h * 0.82);
-                    wetSheen.addColorStop(0, 'rgba(195, 220, 240, 0.05)');
-                    wetSheen.addColorStop(0.5, 'rgba(210, 230, 245, 0.14)');
-                    wetSheen.addColorStop(1, 'rgba(180, 205, 225, 0.04)');
-                    ctx.fillStyle = wetSheen;
-                    ctx.fillRect(w * 0.2, floorY, w * 0.68, (h - floorY) * 0.65);
-                }
             }
 
             _drawSolarCanopyAndLights(ctx, w, h) {
@@ -3296,9 +3443,6 @@
                 }
             }
 
-            /**
-             * 원뿔형 주철 치미니아 화로 렌더링
-             */
             _drawChimineaWithFire(ctx) {
                 const cx = this.chimineaX;
                 const by = this.chimineaBaseY;
@@ -3439,9 +3583,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 앞마당 반려견 '방울이' 렌더링 (이동 시 네 발 보행, 정지 시 앉은 자세)
-             */
             _drawYardDog(ctx) {
                 const dg = this.dog;
                 if (!dg) return;
@@ -3645,9 +3786,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 복슬복슬한 흰 병아리 -> 붉은 벼슬·꼬리 깃털을 가진 성체 흰 닭으로 성장 렌더링
-             */
             _drawChick(ctx, ck) {
                 if (!ck) return;
                 const g = Math.max(0, Math.min(1, ck.growthLevel || 0));
@@ -3797,9 +3935,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 반려견 '광복이' 렌더링 (짖는 표정·입 벌림·귀 반응 지원)
-             */
             _drawGwangbokDog(ctx) {
                 const gb = this.gwangbok;
                 if (!gb) return;
@@ -3993,9 +4128,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 앞마당 테니스공 렌더링 (공중 궤적 그림자 + 형광 연두 테니스공)
-             */
             _drawTennisBall(ctx) {
                 const tb = this.tennisBall;
                 if (!tb || !tb.active) return;
@@ -4005,14 +4137,12 @@
 
                 ctx.save();
 
-                // 바닥 그림자 (공이 높을수록 작고 옅어짐)
                 const shadowScale = Math.max(0.45, 1 - tb.z / (170 * s));
                 ctx.fillStyle = `rgba(0, 0, 0, ${0.42 * shadowScale})`;
                 ctx.beginPath();
                 ctx.ellipse(tb.x, tb.y + 3 * s, r * 1.15 * shadowScale, r * 0.48 * shadowScale, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 테니스공 본체
                 ctx.translate(tb.x, drawY - r * 0.65);
                 ctx.rotate(tb.spin);
 
@@ -4025,7 +4155,6 @@
                 ctx.arc(0, 0, r, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 테니스공 흰색 곡선 솔기
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
                 ctx.lineWidth = 1.2 * s;
                 ctx.beginPath();
@@ -4035,15 +4164,11 @@
                 ctx.restore();
             }
 
-            /**
-             * 꼬치 마시멜로 & 화로불 안 군고구마 및 모락모락 김 렌더링
-             */
             _drawRoastingSnacks(ctx) {
                 const s = this.scale;
                 const cx = this.chimineaX;
                 const by = this.chimineaBaseY;
 
-                // 1. 치미니아 화로불(화구) 안쪽 군고구마
                 if (this.sweetPotato && this.sweetPotato.active) {
                     const sp = this.sweetPotato;
                     const px = cx + 4 * s;
@@ -4053,7 +4178,6 @@
                     ctx.save();
                     ctx.translate(px, py);
 
-                    // 화로불 속 은박지 고구마 본체
                     ctx.rotate(-0.14);
                     const foilGrad = ctx.createLinearGradient(-15 * s, -6 * s, 15 * s, 6 * s);
                     foilGrad.addColorStop(0, '#e2e8f0');
@@ -4067,7 +4191,6 @@
                     ctx.lineWidth = 1.1 * s;
                     ctx.stroke();
 
-                    // 익었을 때 갈라진 틈 사이 황금빛 속살
                     if (cookRatio > 0.72) {
                         ctx.fillStyle = '#facc15';
                         ctx.beginPath();
@@ -4077,7 +4200,6 @@
                     ctx.restore();
                 }
 
-                // 2. 화구 앞 나무 꼬치 마시멜로
                 if (this.marshmallow && this.marshmallow.active) {
                     const mm = this.marshmallow;
                     const bob = Math.sin(this.time * 3.2) * 2.5 * s;
@@ -4088,7 +4210,6 @@
 
                     ctx.save();
 
-                    // 나무 꼬치 막대
                     ctx.strokeStyle = '#d6a874';
                     ctx.lineWidth = 2.6 * s;
                     ctx.lineCap = 'round';
@@ -4097,7 +4218,6 @@
                     ctx.lineTo(tipX + 6 * s, tipY - 3 * s);
                     ctx.stroke();
 
-                    // 익힘 단계에 따른 마시멜로 색상 변화 (하양 -> 노릇황금 -> 갈색/탐)
                     const p = mm.progress;
                     let fillTop = '#ffffff';
                     let fillBot = '#f1f5f9';
@@ -4144,7 +4264,6 @@
                     ctx.restore();
                 }
 
-                // 3. 군고구마 모락모락 김
                 if (this.snackSteams && this.snackSteams.length) {
                     ctx.save();
                     for (const st of this.snackSteams) {
@@ -4286,6 +4405,70 @@
                 ctx.restore();
             }
 
+            /**
+             * 비 오는 날 마당 바닥에 떨어져 퍼지는 잔잔한 물방울 파문 & 작은 물보라
+             */
+            _drawRainSplashes(ctx) {
+                if (!this.rainSplashes || !this.rainSplashes.length) return;
+                const s = this.scale;
+                const isNight = this.timeOfDay === 'night';
+
+                ctx.save();
+                for (const sp of this.rainSplashes) {
+                    const alpha = Math.max(0, sp.alpha);
+                    if (alpha <= 0.01) continue;
+
+                    ctx.strokeStyle = isNight
+                        ? `rgba(186, 224, 255, ${alpha * 0.65})`
+                        : `rgba(235, 246, 255, ${alpha * 0.72})`;
+                    ctx.lineWidth = 1.1 * s;
+                    ctx.beginPath();
+                    ctx.ellipse(sp.x, sp.y, sp.radius, sp.radius * 0.36, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    if (sp.radius > 4.5 * s) {
+                        ctx.strokeStyle = isNight
+                            ? `rgba(186, 224, 255, ${alpha * 0.35})`
+                            : `rgba(235, 246, 255, ${alpha * 0.4})`;
+                        ctx.lineWidth = 0.85 * s;
+                        ctx.beginPath();
+                        ctx.ellipse(sp.x, sp.y, sp.radius * 0.55, sp.radius * 0.2, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    if (sp.dropletProgress < 0.85) {
+                        const arc = Math.sin((sp.dropletProgress / 0.85) * Math.PI);
+                        const spreadX = (2.5 + sp.dropletProgress * 4.5) * s;
+                        const liftY = sp.dropletHeight * arc;
+                        ctx.fillStyle = isNight
+                            ? `rgba(210, 235, 255, ${alpha * 0.8})`
+                            : `rgba(248, 252, 255, ${alpha * 0.85})`;
+                        ctx.beginPath();
+                        ctx.arc(sp.x - spreadX, sp.y - liftY, 0.95 * s, 0, Math.PI * 2);
+                        ctx.arc(sp.x + spreadX, sp.y - liftY * 0.85, 0.9 * s, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                ctx.restore();
+            }
+
+            /**
+             * 눈 오는 날 강아지들이 뛰어놀며 발밑에서 튀어 오르는 눈가루
+             */
+            _drawSnowPuffs(ctx) {
+                if (!this.snowPuffs || !this.snowPuffs.length) return;
+                ctx.save();
+                for (const pf of this.snowPuffs) {
+                    const alpha = Math.max(0, pf.alpha);
+                    if (alpha <= 0.01) continue;
+                    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
             _drawMoveMarkers(ctx) {
                 for (const mk of this.moveMarkers) {
                     ctx.save();
@@ -4317,9 +4500,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 다 자란 흰 닭이 마당에 낳은 하얀 달걀 렌더링 (클릭 시 수확 가능)
-             */
             _drawLaidEggs(ctx) {
                 if (!this.laidEggs || !this.laidEggs.length) return;
                 const s = this.scale;
@@ -4331,7 +4511,6 @@
                     const ex = egg.x;
                     const ey = egg.y - hop;
 
-                    // 은은한 수집 유도 후광
                     const halo = ctx.createRadialGradient(ex, ey - 3 * s, 1, ex, ey - 3 * s, 17 * s);
                     halo.addColorStop(0, `rgba(254, 249, 195, ${0.42 * pulse})`);
                     halo.addColorStop(1, 'rgba(254, 249, 195, 0)');
@@ -4340,13 +4519,11 @@
                     ctx.arc(ex, ey - 3 * s, 17 * s, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 바닥 그림자
                     ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
                     ctx.beginPath();
                     ctx.ellipse(ex, egg.y + 2 * s, 6.2 * s, 2.4 * s, 0, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // 하얀 달걀 본체
                     ctx.save();
                     ctx.translate(ex, ey - 4.2 * s);
                     ctx.rotate(0.14);
@@ -4368,9 +4545,6 @@
                 ctx.restore();
             }
 
-            /**
-             * 마당 한쪽(오른쪽 아래)에 놓인 아담한 달걀 수확 바구니 렌더링
-             */
             _drawEggBasketCorner(ctx, w, h) {
                 const hasEggsOnGround = (this.laidEggs && this.laidEggs.length > 0);
                 const hasCollectedEggs = (this.eggBasketCount || 0) > 0;
@@ -4384,26 +4558,22 @@
                 ctx.save();
                 ctx.translate(bx, by);
 
-                // 바닥 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
                 ctx.beginPath();
                 ctx.ellipse(0, 5 * s, 23 * s, 6.5 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 바구니 손잡이
                 ctx.strokeStyle = '#92400e';
                 ctx.lineWidth = 2.6 * s;
                 ctx.beginPath();
                 ctx.arc(0, -8 * s, 14 * s, Math.PI, 0, false);
                 ctx.stroke();
 
-                // 바구니 안쪽 어두운 짚 둥지
                 ctx.fillStyle = '#451a03';
                 ctx.beginPath();
                 ctx.ellipse(0, -6 * s, 16.5 * s, 5.2 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 바구니에 담긴 달걀들 (최대 6개 시각화)
                 const visibleEggs = Math.min(6, this.eggBasketCount || 0);
                 const eggOffsets = [
                     { x: -6, y: -7.5, r: -0.25 },
@@ -4425,7 +4595,6 @@
                     ctx.restore();
                 }
 
-                // 바구니 본체
                 const basketGrad = ctx.createLinearGradient(-18 * s, -6 * s, 18 * s, 6 * s);
                 basketGrad.addColorStop(0, '#b45309');
                 basketGrad.addColorStop(0.5, '#92400e');
@@ -4439,7 +4608,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // 바구니 테두리
                 ctx.strokeStyle = '#d97706';
                 ctx.lineWidth = 2 * s;
                 ctx.beginPath();
@@ -4526,7 +4694,6 @@
             const canvas = document.getElementById('fireCanvas');
             if (!canvas) return;
 
-            // 외부 HTML(file://, 별도 도메인, iframe 등)에서도 동작하는 누적 방문자 수 조회 및 증가
             async function initVisitorCounter() {
                 const countEl = document.getElementById('visitorCountVal');
                 if (!countEl) return;
@@ -4775,7 +4942,6 @@
                 showZenMessage(zenQuotes[quoteIndex]);
             }, 14000);
 
-            // 오디오 제어
             const masterAudioBtn = document.getElementById('masterAudioBtn');
             const iconMuted = document.getElementById('iconMuted');
             const iconPlaying = document.getElementById('iconPlaying');
@@ -4798,7 +4964,6 @@
                 }
             }
 
-            // 게임 시작 시 기본 볼륨 ON 설정 (브라우저 자동재생 정책 대응 포함)
             let userExplicitlyMuted = false;
             soundEngine.isPlaying = true;
             updateAudioButtonUI(true);
@@ -4830,7 +4995,6 @@
                 }
             });
 
-            // 사운드 믹서 제어
             const soundMixerPanel = document.getElementById('soundMixerPanel');
 
             function closeAllSubPanels() {
@@ -4879,7 +5043,6 @@
                 soundEngine.setAutoCricket(e.target.checked);
             });
 
-            // 고민 태우기 모달 제어
             const worryModal = document.getElementById('worryModal');
             const worryPaperBox = document.getElementById('worryPaperBox');
             const worryInput = document.getElementById('worryInput');
@@ -4923,7 +5086,6 @@
                 }, 1350);
             });
 
-            // 캔버스 클릭 인터랙션
             canvas.addEventListener('click', (e) => {
                 closeAllSubPanels();
 
@@ -4985,7 +5147,6 @@
                 soundEngine.triggerWoodBurst();
             });
 
-            // 하단 버튼 액션
             document.getElementById('addLogBtn').addEventListener('click', (e) => {
                 e.stopPropagation();
                 closeAllSubPanels();
@@ -5054,7 +5215,12 @@
                 document.getElementById('rainVolVal').textContent = fixedRainPct + '%';
                 soundEngine.setVolume('rain', fixedRainPct / 100);
                 soundEngine.setWeatherAmbient(wType);
-                showZenMessage(`앞마당 날씨가 「${weatherNames[wType]}」으로 바뀌었습니다.`);
+                if (wType === 'snow') {
+                    soundEngine.playDogHappyChime();
+                    showZenMessage('눈이 내리자 방울이와 광복이가 신나서 앞마당을 폴짝폴짝 뛰어다닙니다! ❄️');
+                } else {
+                    showZenMessage(`앞마당 날씨가 「${weatherNames[wType]}」으로 바뀌었습니다.`);
+                }
             });
         });
     </script>
