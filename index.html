@@ -305,14 +305,24 @@
                 <span>장작 넣기</span>
             </button>
 
+            <button id="feedChicksBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-400/35 text-xs sm:text-sm font-medium text-yellow-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
+                <span>🌾</span>
+                <span>병아리 모이주기</span>
+            </button>
+
             <button id="throwBallBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-lime-500/15 hover:bg-lime-500/25 border border-lime-400/35 text-xs sm:text-sm font-medium text-lime-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>🎾</span>
                 <span>공 던지기</span>
             </button>
 
-            <button id="feedChicksBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-400/35 text-xs sm:text-sm font-medium text-yellow-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
-                <span>🌾</span>
-                <span>병아리 모이주기</span>
+            <button id="roastMarshmallowBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-pink-500/15 hover:bg-pink-500/25 border border-pink-400/35 text-xs sm:text-sm font-medium text-pink-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
+                <span>🍢</span>
+                <span id="marshmallowBtnLabel">마시멜로 굽기</span>
+            </button>
+
+            <button id="roastSweetPotatoBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-400/35 text-xs sm:text-sm font-medium text-orange-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
+                <span>🍠</span>
+                <span id="sweetPotatoBtnLabel">군고구마 굽기</span>
             </button>
 
             <button id="walkGwangbokBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
@@ -938,6 +948,22 @@
                 this.eggBasketCount = 0;
                 this.onEggLaidCallback = null;
 
+                // 불멍 간식 굽기 상태 (마시멜로 꼬치 & 잿불 군고구마)
+                this.marshmallow = {
+                    active: false,
+                    progress: 0,     // 0(생) -> 1(노릇황금) -> 1.35+(탐)
+                    doneNotified: false,
+                    burntNotified: false
+                };
+                this.sweetPotato = {
+                    active: false,
+                    progress: 0,     // 0(생) -> 1(잘 익음)
+                    doneNotified: false,
+                    steamTimer: 0
+                };
+                this.snackSteams = [];
+                this.onSnackEventCallback = null;
+
                 this.incomingLogs = [];
                 this.addedLogs = [];
                 this.logSettleBounce = 0;
@@ -1051,6 +1077,85 @@
             toggleLights() {
                 this.lightsOn = !this.lightsOn;
                 return this.lightsOn;
+            }
+
+            /**
+             * 꼬치 마시멜로 굽기 시작 또는 꺼내기
+             */
+            toggleMarshmallowRoast() {
+                if (!this.marshmallow.active) {
+                    this.marshmallow.active = true;
+                    this.marshmallow.progress = 0;
+                    this.marshmallow.doneNotified = false;
+                    this.marshmallow.burntNotified = false;
+                    return { action: 'started', state: 'raw' };
+                }
+
+                const prog = this.marshmallow.progress;
+                this.marshmallow.active = false;
+                let state = 'raw';
+                if (prog >= 1.28) {
+                    state = 'burnt';
+                } else if (prog >= 0.85) {
+                    state = 'golden';
+                    this._celebrateSnackAt(this.chimineaX - 38 * this.scale, this.chimineaBaseY - 72 * this.scale);
+                }
+                this.marshmallow.progress = 0;
+                return { action: 'finished', state };
+            }
+
+            /**
+             * 화로 아래 잿불 군고구마 굽기 시작 또는 꺼내기
+             */
+            toggleSweetPotatoRoast() {
+                if (!this.sweetPotato.active) {
+                    this.sweetPotato.active = true;
+                    this.sweetPotato.progress = 0;
+                    this.sweetPotato.doneNotified = false;
+                    this.sweetPotato.steamTimer = 0;
+                    return { action: 'started', state: 'raw' };
+                }
+
+                const prog = this.sweetPotato.progress;
+                this.sweetPotato.active = false;
+                const state = prog >= 0.95 ? 'cooked' : 'undercooked';
+                if (state === 'cooked') {
+                    this._celebrateSnackAt(this.chimineaX + 34 * this.scale, this.chimineaBaseY - 12 * this.scale);
+                    this.dog.happyBoost = 0.95;
+                    this.dog.earTwitch = 1.0;
+                    if (this.gwangbok) {
+                        this.gwangbok.happyBoost = 0.95;
+                        this.gwangbok.earTwitch = 1.0;
+                    }
+                }
+                this.sweetPotato.progress = 0;
+                return { action: 'finished', state };
+            }
+
+            _celebrateSnackAt(x, y) {
+                const s = this.scale;
+                for (let i = 0; i < 6; i++) {
+                    this.loveHearts.push({
+                        x: x + (Math.random() - 0.5) * 32 * s,
+                        y: y - (8 + Math.random() * 14) * s,
+                        vx: (Math.random() - 0.5) * 18 * s,
+                        vy: -(22 + Math.random() * 18) * s,
+                        size: (10 + Math.random() * 5) * s,
+                        alpha: 1.0,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+                for (let i = 0; i < 12; i++) {
+                    this.sparkles.push({
+                        x: x + (Math.random() - 0.5) * 28 * s,
+                        y: y + (Math.random() - 0.5) * 18 * s,
+                        vx: (Math.random() - 0.5) * 26 * s,
+                        vy: -(16 + Math.random() * 22) * s,
+                        size: (2 + Math.random() * 2) * s,
+                        life: 0.8 + Math.random() * 0.4,
+                        alpha: 1.0
+                    });
+                }
             }
 
             stokeFire(emberCount = 24, launchLog = false) {
@@ -2058,6 +2163,59 @@
                     }
                 }
 
+                // 마시멜로 & 군고구마 익힘 정도 및 모락모락 김 업데이트
+                if (this.marshmallow && this.marshmallow.active) {
+                    const rate = 0.085 * Math.max(0.7, this.fireIntensity);
+                    this.marshmallow.progress += rate * 0.016;
+                    if (this.marshmallow.progress >= 0.92 && !this.marshmallow.doneNotified) {
+                        this.marshmallow.doneNotified = true;
+                        if (typeof this.onSnackEventCallback === 'function') {
+                            this.onSnackEventCallback('marshmallow_ready');
+                        }
+                    }
+                    if (this.marshmallow.progress >= 1.32 && !this.marshmallow.burntNotified) {
+                        this.marshmallow.burntNotified = true;
+                        if (typeof this.onSnackEventCallback === 'function') {
+                            this.onSnackEventCallback('marshmallow_burnt');
+                        }
+                    }
+                }
+
+                if (this.sweetPotato && this.sweetPotato.active) {
+                    const spRate = 0.068 * Math.max(0.75, this.fireIntensity);
+                    this.sweetPotato.progress = Math.min(1.15, this.sweetPotato.progress + spRate * 0.016);
+                    if (this.sweetPotato.progress >= 0.96 && !this.sweetPotato.doneNotified) {
+                        this.sweetPotato.doneNotified = true;
+                        if (typeof this.onSnackEventCallback === 'function') {
+                            this.onSnackEventCallback('sweetpotato_ready');
+                        }
+                    }
+                    this.sweetPotato.steamTimer -= 0.016;
+                    if (this.sweetPotato.steamTimer <= 0 && this.sweetPotato.progress > 0.35) {
+                        this.sweetPotato.steamTimer = 0.32;
+                        const s = this.scale;
+                        this.snackSteams.push({
+                            x: this.chimineaX + ((Math.random() - 0.5) * 24) * s,
+                            y: this.chimineaBaseY - 46 * s,
+                            vx: (Math.random() - 0.5) * 8 * s,
+                            vy: -(18 + Math.random() * 14) * s,
+                            r: (3.5 + Math.random() * 2.5) * s,
+                            alpha: 0.45
+                        });
+                    }
+                }
+
+                for (let i = this.snackSteams.length - 1; i >= 0; i--) {
+                    const st = this.snackSteams[i];
+                    st.x += (st.vx + Math.sin(this.time * 4 + i) * 5 * this.scale) * 0.016;
+                    st.y += st.vy * 0.016;
+                    st.r += 5 * this.scale * 0.016;
+                    st.alpha -= 0.34 * 0.016;
+                    if (st.alpha <= 0) {
+                        this.snackSteams.splice(i, 1);
+                    }
+                }
+
                 for (let i = this.incomingLogs.length - 1; i >= 0; i--) {
                     const log = this.incomingLogs[i];
                     log.progress += log.speed;
@@ -2223,6 +2381,7 @@
                 for (const ck of behindChicks) this._drawChick(ctx, ck);
 
                 this._drawChimineaWithFire(ctx);
+                this._drawRoastingSnacks(ctx);
 
                 if (!dogIsBehindChiminea) this._drawYardDog(ctx);
                 if (!gbIsBehindChiminea) this._drawGwangbokDog(ctx);
@@ -3877,45 +4036,125 @@
             }
 
             /**
-             * 모은 달걀로 만든 따끈한 간식 접시 렌더링
+             * 꼬치 마시멜로 & 화로불 안 군고구마 및 모락모락 김 렌더링
              */
-            _drawTreatPlates(ctx) {
-                if (!this.treatPlates || !this.treatPlates.length) return;
+            _drawRoastingSnacks(ctx) {
                 const s = this.scale;
-                ctx.save();
-                for (const pl of this.treatPlates) {
-                    const alpha = Math.min(1, pl.life / 0.8);
-                    ctx.globalAlpha = alpha;
+                const cx = this.chimineaX;
+                const by = this.chimineaBaseY;
 
-                    // 접시 그림자
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-                    ctx.beginPath();
-                    ctx.ellipse(pl.x, pl.y + 2 * s, 14 * s, 4.8 * s, 0, 0, Math.PI * 2);
-                    ctx.fill();
+                // 1. 치미니아 화로불(화구) 안쪽 군고구마
+                if (this.sweetPotato && this.sweetPotato.active) {
+                    const sp = this.sweetPotato;
+                    const px = cx + 4 * s;
+                    const py = by - 36 * s;
+                    const cookRatio = Math.min(1, sp.progress);
 
-                    // 하얀 도자기 소접시
-                    ctx.fillStyle = '#f8fafc';
+                    ctx.save();
+                    ctx.translate(px, py);
+
+                    // 화로불 속 은박지 고구마 본체
+                    ctx.rotate(-0.14);
+                    const foilGrad = ctx.createLinearGradient(-15 * s, -6 * s, 15 * s, 6 * s);
+                    foilGrad.addColorStop(0, '#e2e8f0');
+                    foilGrad.addColorStop(0.5, cookRatio > 0.8 ? '#fde68a' : '#f8fafc');
+                    foilGrad.addColorStop(1, '#94a3b8');
+                    ctx.fillStyle = foilGrad;
                     ctx.beginPath();
-                    ctx.ellipse(pl.x, pl.y, 13 * s, 4.4 * s, 0, 0, Math.PI * 2);
+                    ctx.ellipse(0, 0, 15 * s, 7.2 * s, 0, 0, Math.PI * 2);
                     ctx.fill();
-                    ctx.strokeStyle = '#cbd5e1';
-                    ctx.lineWidth = 1 * s;
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 1.1 * s;
                     ctx.stroke();
 
-                    // 접시 위 노릇한 계란말이/간식 큐브 3조각
-                    const bites = [
-                        { dx: -4, dy: -1.8 },
-                        { dx: 3.5, dy: -1.5 },
-                        { dx: 0, dy: -3.2 }
-                    ];
-                    bites.forEach((b) => {
+                    // 익었을 때 갈라진 틈 사이 황금빛 속살
+                    if (cookRatio > 0.72) {
                         ctx.fillStyle = '#facc15';
                         ctx.beginPath();
-                        ctx.roundRect((pl.x + b.dx * s) - 2.6 * s, (pl.y + b.dy * s) - 2 * s, 5.2 * s, 3.6 * s, 1.4 * s);
+                        ctx.ellipse(0, -1 * s, 7 * s * ((cookRatio - 0.72) / 0.28), 2.5 * s, 0, 0, Math.PI * 2);
                         ctx.fill();
-                    });
+                    }
+                    ctx.restore();
                 }
-                ctx.restore();
+
+                // 2. 화구 앞 나무 꼬치 마시멜로
+                if (this.marshmallow && this.marshmallow.active) {
+                    const mm = this.marshmallow;
+                    const bob = Math.sin(this.time * 3.2) * 2.5 * s;
+                    const tipX = cx - 26 * s;
+                    const tipY = by - 64 * s + bob;
+                    const handleX = cx - 108 * s;
+                    const handleY = by - 26 * s + bob * 0.5;
+
+                    ctx.save();
+
+                    // 나무 꼬치 막대
+                    ctx.strokeStyle = '#d6a874';
+                    ctx.lineWidth = 2.6 * s;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(handleX, handleY);
+                    ctx.lineTo(tipX + 6 * s, tipY - 3 * s);
+                    ctx.stroke();
+
+                    // 익힘 단계에 따른 마시멜로 색상 변화 (하양 -> 노릇황금 -> 갈색/탐)
+                    const p = mm.progress;
+                    let fillTop = '#ffffff';
+                    let fillBot = '#f1f5f9';
+                    let crustAlpha = 0;
+                    let crustColor = 'rgba(217, 119, 6, 0)';
+
+                    if (p < 0.85) {
+                        const t = p / 0.85;
+                        crustAlpha = t * 0.65;
+                        crustColor = `rgba(217, 119, 6, ${crustAlpha})`;
+                    } else if (p < 1.28) {
+                        fillTop = '#fef3c7';
+                        fillBot = '#f59e0b';
+                        crustAlpha = 0.78;
+                        crustColor = 'rgba(180, 83, 9, 0.78)';
+                    } else {
+                        fillTop = '#44403c';
+                        fillBot = '#1c1917';
+                        crustAlpha = 0.9;
+                        crustColor = 'rgba(12, 10, 9, 0.9)';
+                    }
+
+                    const angle = Math.atan2(tipY - handleY, tipX - handleX);
+                    ctx.translate(tipX, tipY);
+                    ctx.rotate(angle);
+
+                    const mw = 15 * s;
+                    const mh = 11.5 * s;
+                    const mmGrad = ctx.createLinearGradient(0, -mh * 0.5, 0, mh * 0.5);
+                    mmGrad.addColorStop(0, fillTop);
+                    mmGrad.addColorStop(1, fillBot);
+                    ctx.fillStyle = mmGrad;
+                    ctx.beginPath();
+                    ctx.roundRect(-mw * 0.5, -mh * 0.5, mw, mh, 3.6 * s);
+                    ctx.fill();
+
+                    if (crustAlpha > 0.02) {
+                        ctx.fillStyle = crustColor;
+                        ctx.beginPath();
+                        ctx.roundRect(-mw * 0.42, -mh * 0.42, mw * 0.84, mh * 0.84, 3 * s);
+                        ctx.fill();
+                    }
+
+                    ctx.restore();
+                }
+
+                // 3. 군고구마 모락모락 김
+                if (this.snackSteams && this.snackSteams.length) {
+                    ctx.save();
+                    for (const st of this.snackSteams) {
+                        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0, st.alpha)})`;
+                        ctx.beginPath();
+                        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
             }
 
             _drawIncomingLogs(ctx) {
@@ -4434,6 +4673,72 @@
                 soundEngine.playEggLaySound();
                 showZenMessage('다 자란 흰 닭이 마당에 하얀 달걀을 낳았어요! 달걀을 클릭해 바구니에 담아보세요.');
             };
+
+            const roastMarshmallowBtn = document.getElementById('roastMarshmallowBtn');
+            const marshmallowBtnLabel = document.getElementById('marshmallowBtnLabel');
+            const roastSweetPotatoBtn = document.getElementById('roastSweetPotatoBtn');
+            const sweetPotatoBtnLabel = document.getElementById('sweetPotatoBtnLabel');
+
+            renderer.onSnackEventCallback = (eventType) => {
+                if (eventType === 'marshmallow_ready') {
+                    soundEngine.playDogHappyChime();
+                    if (marshmallowBtnLabel) marshmallowBtnLabel.textContent = '마시멜로 꺼내기 ✨';
+                    showZenMessage('마시멜로가 겉바속촉 노릇노릇하게 익었어요! 타기 전에 꺼내 드세요.');
+                } else if (eventType === 'marshmallow_burnt') {
+                    if (marshmallowBtnLabel) marshmallowBtnLabel.textContent = '탄 마시멜로 꺼내기';
+                    showZenMessage('앗, 불꽃에 너무 오래 둬서 마시멜로가 까맣게 탔어요!');
+                } else if (eventType === 'sweetpotato_ready') {
+                    soundEngine.playDogHappyChime();
+                    if (sweetPotatoBtnLabel) sweetPotatoBtnLabel.textContent = '군고구마 꺼내기 ✨';
+                    showZenMessage('잿불 속에서 군고구마가 포슬포슬 다 익었어요! 모락모락 김이 납니다.');
+                }
+            };
+
+            roastMarshmallowBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeAllSubPanels();
+                const res = renderer.toggleMarshmallowRoast();
+                if (res.action === 'started') {
+                    marshmallowBtnLabel.textContent = '마시멜로 굽는 중...';
+                    roastMarshmallowBtn.classList.add('bg-pink-500/35', 'border-pink-300', 'text-pink-100');
+                    roastMarshmallowBtn.classList.remove('bg-pink-500/15', 'border-pink-400/35', 'text-pink-200');
+                    showZenMessage('화구 앞 따뜻한 불꽃에 마시멜로 꼬치를 가져다 댑니다. 노릇해지면 다시 눌러 꺼내세요!');
+                } else {
+                    marshmallowBtnLabel.textContent = '마시멜로 굽기';
+                    roastMarshmallowBtn.classList.remove('bg-pink-500/35', 'border-pink-300', 'text-pink-100');
+                    roastMarshmallowBtn.classList.add('bg-pink-500/15', 'border-pink-400/35', 'text-pink-200');
+                    if (res.state === 'golden') {
+                        soundEngine.playDogHappyChime();
+                        showZenMessage('황금빛으로 완벽하게 구워진 달콤한 마시멜로를 맛있게 먹었습니다!');
+                    } else if (res.state === 'burnt') {
+                        showZenMessage('바삭하게 탄 마시멜로를 꺼냈어요. 다음엔 노릇할 때 바로 꺼내보세요!');
+                    } else {
+                        showZenMessage('아직 덜 익은 마시멜로를 꼬치에서 뺐습니다.');
+                    }
+                }
+            });
+
+            roastSweetPotatoBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeAllSubPanels();
+                const res = renderer.toggleSweetPotatoRoast();
+                if (res.action === 'started') {
+                    sweetPotatoBtnLabel.textContent = '군고구마 익는 중...';
+                    roastSweetPotatoBtn.classList.add('bg-orange-500/35', 'border-orange-300', 'text-orange-100');
+                    roastSweetPotatoBtn.classList.remove('bg-orange-500/15', 'border-orange-400/35', 'text-orange-200');
+                    showZenMessage('화로 아래 따뜻한 잿불 옆에 은박지 고구마를 올려두었습니다.');
+                } else {
+                    sweetPotatoBtnLabel.textContent = '군고구마 굽기';
+                    roastSweetPotatoBtn.classList.remove('bg-orange-500/35', 'border-orange-300', 'text-orange-100');
+                    roastSweetPotatoBtn.classList.add('bg-orange-500/15', 'border-orange-400/35', 'text-orange-200');
+                    if (res.state === 'cooked') {
+                        soundEngine.playDogHappyChime();
+                        showZenMessage('달콤하고 따끈한 군고구마를 꺼냈어요! 냄새를 맡은 방울이와 광복이도 신이 났습니다.');
+                    } else {
+                        showZenMessage('아직 속까지 익지 않은 고구마를 꺼냈습니다.');
+                    }
+                }
+            });
 
             function animate() {
                 renderer.update();
