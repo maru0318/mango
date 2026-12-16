@@ -305,6 +305,11 @@
                 <span>장작 넣기</span>
             </button>
 
+            <button id="auroraPowderBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs sm:text-sm font-medium text-emerald-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
+                <span>✨</span>
+                <span id="auroraPowderLabel">불멍 가루</span>
+            </button>
+
             <button id="feedChicksBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-400/35 text-xs sm:text-sm font-medium text-yellow-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>🌾</span>
                 <span>병아리 모이주기</span>
@@ -815,6 +820,78 @@
                 this.fireIntensity = 1.0;
                 this.targetIntensity = 1.0;
 
+                // 오로라 불멍 가루(불꽃 색깔 테마) 상태
+                this.flameThemes = [
+                    {
+                        id: 'classic',
+                        name: '기본 장작불',
+                        core: [255, 248, 198],
+                        mid: [255, 184, 52],
+                        outer: [245, 108, 24],
+                        tip: [235, 55, 15],
+                        innerMid: '#ff9d2e',
+                        innerOuter: '#d9381e',
+                        groundInner: [255, 145, 45],
+                        groundOuter: [235, 95, 20],
+                        ember: [255, 168, 55]
+                    },
+                    {
+                        id: 'emerald',
+                        name: '에메랄드 오로라',
+                        core: [236, 253, 245],
+                        mid: [52, 211, 153],
+                        outer: [16, 185, 129],
+                        tip: [6, 95, 70],
+                        innerMid: '#34d399',
+                        innerOuter: '#059669',
+                        groundInner: [52, 211, 153],
+                        groundOuter: [16, 185, 129],
+                        ember: [110, 231, 183]
+                    },
+                    {
+                        id: 'violet',
+                        name: '보랏빛 오로라',
+                        core: [250, 245, 255],
+                        mid: [192, 132, 252],
+                        outer: [147, 51, 234],
+                        tip: [88, 28, 135],
+                        innerMid: '#c084fc',
+                        innerOuter: '#7e22ce',
+                        groundInner: [192, 132, 252],
+                        groundOuter: [147, 51, 234],
+                        ember: [216, 180, 254]
+                    },
+                    {
+                        id: 'cobalt',
+                        name: '푸른 불꽃',
+                        core: [240, 249, 255],
+                        mid: [56, 189, 248],
+                        outer: [37, 99, 235],
+                        tip: [30, 58, 138],
+                        innerMid: '#38bdf8',
+                        innerOuter: '#1d4ed8',
+                        groundInner: [56, 189, 248],
+                        groundOuter: [37, 99, 235],
+                        ember: [125, 211, 252]
+                    },
+                    {
+                        id: 'rainbow',
+                        name: '무지개 오로라',
+                        isRainbow: true,
+                        core: [255, 255, 255],
+                        mid: [52, 211, 153],
+                        outer: [168, 85, 247],
+                        tip: [59, 130, 246],
+                        innerMid: '#34d399',
+                        innerOuter: '#6d28d9',
+                        groundInner: [94, 234, 212],
+                        groundOuter: [147, 51, 234],
+                        ember: [167, 243, 208]
+                    }
+                ];
+                this.flameThemeIndex = 0;
+                this.auroraPowderFlash = 0;
+
                 this.timeOfDay = 'night'; // day | sunset | night
                 this.weather = 'clear';   // clear | snow | rain
                 this.lightsOn = true;
@@ -1168,6 +1245,66 @@
             toggleLights() {
                 this.lightsOn = !this.lightsOn;
                 return this.lightsOn;
+            }
+
+            /**
+             * 오로라 불멍 가루 뿌리기: 불꽃 색상을 다음 테마로 전환하고 불꽃 파티클을 흩뿌림
+             */
+            cycleFlameTheme() {
+                this.flameThemeIndex = (this.flameThemeIndex + 1) % this.flameThemes.length;
+                const theme = this.flameThemes[this.flameThemeIndex];
+                this.auroraPowderFlash = 1.0;
+
+                this.targetIntensity = Math.min(1.85, Math.max(this.targetIntensity, 1.55));
+                clearTimeout(this._intensityResetTimer);
+                this._intensityResetTimer = setTimeout(() => {
+                    this.targetIntensity = 1.0;
+                }, 2600);
+
+                for (let i = 0; i < 38; i++) {
+                    this._spawnEmber(true);
+                }
+
+                const s = this.scale;
+                for (let i = 0; i < 18; i++) {
+                    this.sparkles.push({
+                        x: this.chimineaX + (Math.random() - 0.5) * 56 * s,
+                        y: this.chimineaBaseY - (36 + Math.random() * 52) * s,
+                        vx: (Math.random() - 0.5) * 44 * s,
+                        vy: -(24 + Math.random() * 38) * s,
+                        size: (2.2 + Math.random() * 2.4) * s,
+                        life: 0.9 + Math.random() * 0.5,
+                        alpha: 1.0
+                    });
+                }
+
+                return theme;
+            }
+
+            _getActiveFlamePalette() {
+                const base = this.flameThemes[this.flameThemeIndex] || this.flameThemes[0];
+                if (!base.isRainbow) {
+                    return base;
+                }
+                const wave = this.time * 1.4;
+                const r1 = Math.round(135 + 110 * Math.sin(wave));
+                const g1 = Math.round(150 + 100 * Math.sin(wave + 2.1));
+                const b1 = Math.round(165 + 90 * Math.sin(wave + 4.2));
+
+                const r2 = Math.round(115 + 110 * Math.sin(wave + 1.5));
+                const g2 = Math.round(125 + 105 * Math.sin(wave + 3.6));
+                const b2 = Math.round(155 + 95 * Math.sin(wave + 5.7));
+
+                return {
+                    ...base,
+                    mid: [r1, g1, b1],
+                    outer: [r2, g2, b2],
+                    innerMid: `rgb(${r1}, ${g1}, ${b1})`,
+                    innerOuter: `rgb(${r2}, ${g2}, ${b2})`,
+                    groundInner: [r1, g1, b1],
+                    groundOuter: [r2, g2, b2],
+                    ember: [r1, g1, b1]
+                };
             }
 
             /**
@@ -1909,6 +2046,9 @@
             update() {
                 this.time += 0.016;
                 this.fireIntensity += (this.targetIntensity - this.fireIntensity) * 0.05;
+                if (this.auroraPowderFlash > 0) {
+                    this.auroraPowderFlash = Math.max(0, this.auroraPowderFlash - 0.025);
+                }
                 if (this.smokeBoostTimer > 0) {
                     this.smokeBoostTimer = Math.max(0, this.smokeBoostTimer - 0.016);
                 }
@@ -3393,10 +3533,13 @@
 
                 const fx = this.chimineaX;
                 const fy = this.chimineaBaseY + 14 * this.scale;
+                const palette = this._getActiveFlamePalette();
+                const [giR, giG, giB] = palette.groundInner;
+                const [goR, goG, goB] = palette.groundOuter;
                 const mainGlow = ctx.createRadialGradient(fx, fy, 10, fx, fy + 28 * this.scale, 275 * this.scale * Math.max(0.68, intensity));
-                mainGlow.addColorStop(0, `rgba(255, 145, 45, ${0.46 * intensity})`);
-                mainGlow.addColorStop(0.42, `rgba(235, 95, 20, ${0.2 * intensity})`);
-                mainGlow.addColorStop(1, 'rgba(235, 95, 20, 0)');
+                mainGlow.addColorStop(0, `rgba(${giR}, ${giG}, ${giB}, ${0.46 * intensity})`);
+                mainGlow.addColorStop(0.42, `rgba(${goR}, ${goG}, ${goB}, ${0.2 * intensity})`);
+                mainGlow.addColorStop(1, `rgba(${goR}, ${goG}, ${goB}, 0)`);
                 ctx.fillStyle = mainGlow;
                 ctx.beginPath();
                 ctx.ellipse(fx, fy + 30 * this.scale, 285 * this.scale, 110 * this.scale, 0, 0, Math.PI * 2);
@@ -3545,10 +3688,11 @@
                 ctx.clip();
 
                 const innerGlow = ctx.createRadialGradient(cx, mouthBotY - 18 * s, 4 * s, cx, mouthBotY - 25 * s, 68 * s * fireScale);
-                innerGlow.addColorStop(0, '#fff7cc');
-                innerGlow.addColorStop(0.3, '#ff9d2e');
-                innerGlow.addColorStop(0.7, '#d9381e');
-                innerGlow.addColorStop(1, '#2b0b09');
+                const palette = this._getActiveFlamePalette();
+                innerGlow.addColorStop(0, `rgb(${palette.core.join(',')})`);
+                innerGlow.addColorStop(0.3, palette.innerMid);
+                innerGlow.addColorStop(0.7, palette.innerOuter);
+                innerGlow.addColorStop(1, '#120b18');
                 ctx.fillStyle = innerGlow;
                 ctx.fillRect(cx - 50 * s, mouthTopY - 10 * s, 100 * s, 95 * s);
 
@@ -3562,10 +3706,12 @@
                     ctx.roundRect(-len * 0.5, -thick * 0.5, len, thick, thick * 0.4);
                     ctx.fill();
 
+                    const [er, eg, eb] = palette.outer;
+                    const [mr, mg, mb] = palette.mid;
                     const emberGrad = ctx.createLinearGradient(-len * 0.4, 0, len * 0.4, 0);
-                    emberGrad.addColorStop(0, `rgba(255, 85, 20, ${0.45 + glowAmount * 0.45})`);
-                    emberGrad.addColorStop(0.5, `rgba(255, 175, 45, ${0.55 + glowAmount * 0.4})`);
-                    emberGrad.addColorStop(1, `rgba(255, 70, 15, ${0.45 + glowAmount * 0.45})`);
+                    emberGrad.addColorStop(0, `rgba(${er}, ${eg}, ${eb}, ${0.45 + glowAmount * 0.45})`);
+                    emberGrad.addColorStop(0.5, `rgba(${mr}, ${mg}, ${mb}, ${0.55 + glowAmount * 0.4})`);
+                    emberGrad.addColorStop(1, `rgba(${er}, ${eg}, ${eb}, ${0.45 + glowAmount * 0.45})`);
                     ctx.fillStyle = emberGrad;
                     ctx.beginPath();
                     ctx.roundRect(-len * 0.42, -thick * 0.25, len * 0.84, thick * 0.5, thick * 0.25);
@@ -3589,11 +3735,27 @@
                     const fy = mouthBotY - 14 * s + settleY * 0.5;
                     const baseRadius = fw * 0.78;
 
+                    let midRgb = palette.mid;
+                    let outerRgb = palette.outer;
+                    if (palette.isRainbow) {
+                        const shift = f * 1.15 + this.time * 2.2;
+                        midRgb = [
+                            Math.round(135 + 115 * Math.sin(shift)),
+                            Math.round(150 + 100 * Math.sin(shift + 2.1)),
+                            Math.round(165 + 90 * Math.sin(shift + 4.2))
+                        ];
+                        outerRgb = [
+                            Math.round(115 + 115 * Math.sin(shift + 1.1)),
+                            Math.round(125 + 105 * Math.sin(shift + 3.2)),
+                            Math.round(155 + 95 * Math.sin(shift + 5.3))
+                        ];
+                    }
+
                     const flameGrad = ctx.createLinearGradient(fx, fy + baseRadius * 0.4, fx, fy - fh);
-                    flameGrad.addColorStop(0, 'rgba(255, 248, 198, 0.94)');
-                    flameGrad.addColorStop(0.28, 'rgba(255, 184, 52, 0.88)');
-                    flameGrad.addColorStop(0.68, 'rgba(245, 108, 24, 0.62)');
-                    flameGrad.addColorStop(1, 'rgba(235, 55, 15, 0)');
+                    flameGrad.addColorStop(0, `rgba(${palette.core.join(',')}, 0.94)`);
+                    flameGrad.addColorStop(0.28, `rgba(${midRgb.join(',')}, 0.88)`);
+                    flameGrad.addColorStop(0.68, `rgba(${outerRgb.join(',')}, 0.64)`);
+                    flameGrad.addColorStop(1, `rgba(${palette.tip.join(',')}, 0)`);
 
                     ctx.fillStyle = flameGrad;
                     ctx.beginPath();
@@ -4778,10 +4940,12 @@
             }
 
             _drawEmbers(ctx) {
+                const palette = this._getActiveFlamePalette();
+                const [er, eg, eb] = palette.ember;
                 for (const em of this.embers) {
                     const lifeRatio = Math.max(0, em.life / em.maxLife);
                     const alpha = em.alpha * lifeRatio;
-                    ctx.fillStyle = `rgba(255, 168, 55, ${alpha})`;
+                    ctx.fillStyle = `rgba(${er}, ${eg}, ${eb}, ${alpha})`;
                     ctx.beginPath();
                     ctx.arc(em.x, em.y, em.size, 0, Math.PI * 2);
                     ctx.fill();
@@ -4789,8 +4953,10 @@
             }
 
             _drawSparkles(ctx) {
+                const palette = this._getActiveFlamePalette();
+                const [sr, sg, sb] = palette.id === 'classic' ? [253, 224, 71] : palette.mid;
                 for (const sp of this.sparkles) {
-                    ctx.fillStyle = `rgba(253, 224, 71, ${sp.alpha})`;
+                    ctx.fillStyle = `rgba(${sr}, ${sg}, ${sb}, ${sp.alpha})`;
                     ctx.beginPath();
                     ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
                     ctx.fill();
@@ -5329,6 +5495,24 @@
                 soundEngine.triggerWoodBurst();
                 const left = renderer.woodPile ? renderer.woodPile.remaining : 0;
                 showZenMessage(`장작더미에서 장작 1개를 꺼내 화로로 던졌습니다! (남은 장작 ${left}개)`);
+            });
+
+            const auroraPowderBtn = document.getElementById('auroraPowderBtn');
+            const auroraPowderLabel = document.getElementById('auroraPowderLabel');
+            auroraPowderBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeAllSubPanels();
+                const theme = renderer.cycleFlameTheme();
+                soundEngine.triggerWoodBurst();
+                soundEngine.playDogHappyChime();
+                if (auroraPowderLabel) {
+                    auroraPowderLabel.textContent = theme.id === 'classic' ? '불멍 가루' : theme.name;
+                }
+                showZenMessage(
+                    theme.id === 'classic'
+                        ? '따뜻한 기본 장작불 색깔로 돌아왔습니다.'
+                        : `화로에 오로라 불멍 가루를 뿌려 불꽃이 「${theme.name}」 빛으로 타오릅니다! ✨`
+                );
             });
 
             document.getElementById('throwBallBtn').addEventListener('click', (e) => {
