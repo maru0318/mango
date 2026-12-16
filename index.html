@@ -823,6 +823,24 @@
                 this.chimineaX = this.width * 0.54;
                 this.chimineaBaseY = this.height * 0.78;
 
+                // 별빛 및 상호작용 이펙트 배열 초기화
+                this.stars = [];
+                for (let i = 0; i < 65; i++) {
+                    this.stars.push({
+                        x: Math.random(),
+                        y: Math.random() * 0.46,
+                        size: 0.6 + Math.random() * 1.4,
+                        speed: 1.5 + Math.random() * 2.5,
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+                this.moveMarkers = [];
+                this.loveHearts = [];
+                this.sparkles = [];
+                this.chickFeeds = [];
+                this.rainSplashes = [];
+                this.snowPuffs = [];
+
                 // 현관문 열림 상태 및 집 안에서 바라보는 말티즈 '봄이'
                 this.frontDoor = {
                     isOpen: false,
@@ -977,26 +995,12 @@
                 this.onLogLandedCallback = null;
                 this.smokeBoostTimer = 0;
 
-                this.moveMarkers = [];
-                this.rainSplashes = [];
-                this.snowPuffs = [];
-                this.loveHearts = [];
-                this.sparkles = [];
-                this.chickFeeds = [];
-                this.flames = [];
-                this.embers = [];
-                this.chimneySmokes = [];
-
-                this.stars = [];
-                for (let i = 0; i < 65; i++) {
-                    this.stars.push({
-                        x: Math.random(),
-                        y: Math.random() * 0.45,
-                        size: 0.7 + Math.random() * 1.4,
-                        speed: 1.5 + Math.random() * 2.5,
-                        phase: Math.random() * Math.PI * 2
-                    });
-                }
+                // 화롯불 옆 우물정(井)자 장작더미 상태 초기화
+                this.woodPile = {
+                    maxCount: 14,
+                    remaining: 14,
+                    refillCooldown: 0
+                };
 
                 this._initWeatherParticles();
                 this._initParticles();
@@ -1005,65 +1009,41 @@
 
             resize() {
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
-                this.width = Math.max(320, window.innerWidth);
-                this.height = Math.max(480, window.innerHeight);
-
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
                 this.canvas.width = Math.floor(this.width * dpr);
                 this.canvas.height = Math.floor(this.height * dpr);
-                this.canvas.style.width = this.width + 'px';
-                this.canvas.style.height = this.height + 'px';
                 this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-                this.scale = Math.max(0.88, Math.min(1.68, Math.min(this.width / 820, this.height / 720)));
-
+                this.scale = Math.max(0.72, Math.min(1.35, Math.min(this.width / 1100, this.height / 760)));
                 this.chimineaX = this.width * 0.54;
                 this.chimineaBaseY = this.height * 0.78;
 
-                const clamped = this._clampToYardFloor(
-                    this.width * 0.29,
-                    this.height * 0.81
+                const dogPos = this._clampToYardFloor(
+                    this.dog.isMoving ? this.dog.targetX : this.width * 0.29,
+                    this.dog.isMoving ? this.dog.targetY : this.height * 0.81
                 );
-                this.dog.x = clamped.x;
-                this.dog.y = clamped.y;
-                this.dog.targetX = clamped.x;
-                this.dog.targetY = clamped.y;
-
-                if (this.gwangbok) {
-                    const clampedGb = this._clampToYardFloor(
-                        this.width * 0.76,
-                        this.height * 0.81
-                    );
-                    this.gwangbok.x = clampedGb.x;
-                    this.gwangbok.y = clampedGb.y;
-                    this.gwangbok.targetX = clampedGb.x;
-                    this.gwangbok.targetY = clampedGb.y;
+                if (!this.dog.isMoving) {
+                    this.dog.x = dogPos.x;
+                    this.dog.y = dogPos.y;
                 }
+                this.dog.targetX = dogPos.x;
+                this.dog.targetY = dogPos.y;
 
-                if (this.chicks && this.chicks.length) {
-                    this.chicks.forEach((ck) => {
-                        const pos = this._clampToYardFloor(ck.x, ck.y);
-                        ck.x = pos.x;
-                        ck.y = pos.y;
-                        const targetPos = this._clampToYardFloor(ck.targetX, ck.targetY);
-                        ck.targetX = targetPos.x;
-                        ck.targetY = targetPos.y;
-                    });
-                }
-
-                if (this.laidEggs && this.laidEggs.length) {
-                    this.laidEggs.forEach((egg) => {
-                        const eggPos = this._clampToYardFloor(egg.x, egg.y);
-                        egg.x = eggPos.x;
-                        egg.y = eggPos.y;
-                    });
+                if (this.gwangbok && !this.gwangbok.isMoving) {
+                    const gbPos = this._clampToYardFloor(this.width * 0.76, this.height * 0.81);
+                    this.gwangbok.x = gbPos.x;
+                    this.gwangbok.y = gbPos.y;
+                    this.gwangbok.targetX = gbPos.x;
+                    this.gwangbok.targetY = gbPos.y;
                 }
             }
 
             _clampToYardFloor(x, y) {
-                const minY = this.height * 0.58;
-                const maxY = this.height * 0.92;
-                const minX = this.width * 0.14;
-                const maxX = this.width * 0.86;
+                const minX = this.width * 0.12;
+                const maxX = this.width * 0.88;
+                const minY = this.height * 0.60;
+                const maxY = this.height * 0.90;
                 return {
                     x: Math.max(minX, Math.min(maxX, x)),
                     y: Math.max(minY, Math.min(maxY, y))
@@ -1289,10 +1269,37 @@
                 }
             }
 
-            _spawnIncomingLog(landingEmbers = 45) {
+            /**
+             * 화롯불 옆 장작더미의 위쪽 장작 위치 계산
+             */
+            _getWoodPileOrigin() {
                 const s = this.scale;
-                const startX = this.width * (0.14 + Math.random() * 0.14);
-                const startY = this.height * (0.64 + Math.random() * 0.12);
+                const pileX = Math.max(this.width * 0.09, this.chimineaX - 118 * s);
+                const pileY = this.chimineaBaseY + 2 * s;
+                const count = Math.max(1, this.woodPile ? this.woodPile.remaining : 1);
+                const topRow = Math.min(6, Math.ceil(count / 2));
+                const topY = pileY - topRow * 5.0 * s;
+                return { x: pileX, y: topY, pileX, pileY };
+            }
+
+            _spawnIncomingLog(landingEmbers = 45, fromPile = false) {
+                const s = this.scale;
+                let startX;
+                let startY;
+
+                if (fromPile && this.woodPile) {
+                    const origin = this._getWoodPileOrigin();
+                    startX = origin.x;
+                    startY = origin.y;
+                    if (this.woodPile.remaining > 0) {
+                        this.woodPile.remaining -= 1;
+                        this.woodPile.refillCooldown = 4.5;
+                    }
+                } else {
+                    startX = this.width * (0.14 + Math.random() * 0.14);
+                    startY = this.height * (0.64 + Math.random() * 0.12);
+                }
+
                 const endX = this.chimineaX + (Math.random() - 0.5) * 18 * s;
                 const endY = this.chimineaBaseY - 46 * s;
                 const peakY = Math.min(startY, endY) - (165 + Math.random() * 50) * s;
@@ -1307,12 +1314,12 @@
                     peakY,
                     progress: 0,
                     speed: 0.028,
-                    angle: -0.45,
-                    startAngle: -0.45,
+                    angle: fromPile ? 0.32 : -0.45,
+                    startAngle: fromPile ? 0.32 : -0.45,
                     endAngle: (Math.random() - 0.5) * 0.55,
-                    startScale: 1.15 * s,
+                    startScale: 1.05 * s,
                     endScale: 0.82 * s,
-                    currentScale: 1.15 * s,
+                    currentScale: 1.05 * s,
                     len: 64 * s,
                     thick: 15 * s,
                     landingEmbers
@@ -1904,6 +1911,16 @@
                 this.fireIntensity += (this.targetIntensity - this.fireIntensity) * 0.05;
                 if (this.smokeBoostTimer > 0) {
                     this.smokeBoostTimer = Math.max(0, this.smokeBoostTimer - 0.016);
+                }
+
+                // 장작더미를 모두 다 썼을 때 잠시 뒤 새 장작더미가 채워지도록 회복
+                if (this.woodPile && this.woodPile.remaining < this.woodPile.maxCount) {
+                    if (this.woodPile.refillCooldown > 0) {
+                        this.woodPile.refillCooldown = Math.max(0, this.woodPile.refillCooldown - 0.016);
+                    } else {
+                        this.woodPile.remaining = Math.min(this.woodPile.maxCount, this.woodPile.remaining + 1);
+                        this.woodPile.refillCooldown = 1.6;
+                    }
                 }
                 this.dog.happyBoost = Math.max(0.25, this.dog.happyBoost - 0.004);
                 this.dog.earTwitch = Math.max(0, this.dog.earTwitch - 0.025);
@@ -2594,6 +2611,7 @@
                 for (const ck of behindChicks) this._drawChick(ctx, ck);
 
                 this._drawChimineaWithFire(ctx);
+                this._drawWoodPile(ctx);
                 this._drawRoastingSnacks(ctx);
 
                 if (!dogIsBehindChiminea) this._drawYardDog(ctx);
@@ -3599,6 +3617,127 @@
                 ctx.lineTo(cx - 42 * s, mouthBotY);
                 ctx.closePath();
                 ctx.stroke();
+
+                ctx.restore();
+            }
+
+            /**
+             * 화롯불 옆 마당 바닥에 우물정(井)자 모양으로 쌓인 장작더미 그리기
+             */
+            _drawWoodPile(ctx) {
+                const pile = this.woodPile;
+                if (!pile || pile.remaining <= 0) return;
+
+                const s = this.scale;
+                const { pileX, pileY } = this._getWoodPileOrigin();
+                const isDay = this.timeOfDay === 'day';
+                const isSunset = this.timeOfDay === 'sunset';
+
+                ctx.save();
+
+                // 바닥 그림자 (우물정자 격자 폭에 맞춰 넓게 배치)
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                ctx.beginPath();
+                ctx.ellipse(pileX, pileY + 4 * s, 34 * s, 9 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                const barkColors = isDay
+                    ? ['#7c4727', '#8f5532', '#69391d']
+                    : (isSunset ? ['#5e341c', '#703e22', '#4d2814'] : ['#3d2214', '#4d2b1a', '#301a0f']);
+                const woodFaceColors = isDay
+                    ? ['#d6a370', '#dfb282', '#c8935f']
+                    : (isSunset ? ['#9c7048', '#ad7e54', '#89603c'] : ['#6e4e34', '#7d5a3d', '#5d412a']);
+
+                const drawHorizontalLog = (x, y, w, h, angle, toneIdx) => {
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(angle);
+
+                    ctx.fillStyle = barkColors[toneIdx % barkColors.length];
+                    ctx.beginPath();
+                    ctx.roundRect(-w * 0.5, -h * 0.5, w, h, Math.max(1.5, h * 0.25));
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(20, 12, 8, 0.48)';
+                    ctx.lineWidth = Math.max(0.8, 0.9 * s);
+                    ctx.stroke();
+
+                    // 오른쪽 쪼개진 단면 나무결 강조
+                    const faceW = Math.min(w * 0.22, h * 1.1);
+                    ctx.fillStyle = woodFaceColors[toneIdx % woodFaceColors.length];
+                    ctx.beginPath();
+                    ctx.roundRect(w * 0.5 - faceW, -h * 0.42, faceW, h * 0.84, Math.max(1, h * 0.18));
+                    ctx.fill();
+
+                    ctx.restore();
+                };
+
+                // 우물정(井)자의 세로/원근 기둥 단면(사각형/모서리 둥근 토막) 그리기
+                const drawCrossPostCap = (x, y, capW, capH, angle, toneIdx) => {
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(angle);
+
+                    ctx.fillStyle = barkColors[toneIdx % barkColors.length];
+                    ctx.beginPath();
+                    ctx.roundRect(-capW * 0.5, -capH * 0.5, capW, capH, Math.max(1.4, capH * 0.25));
+                    ctx.fill();
+
+                    ctx.strokeStyle = 'rgba(20, 12, 8, 0.5)';
+                    ctx.lineWidth = Math.max(0.8, 0.9 * s);
+                    ctx.stroke();
+
+                    // 절단면 밝은 목재 단면
+                    ctx.fillStyle = woodFaceColors[toneIdx % woodFaceColors.length];
+                    ctx.beginPath();
+                    ctx.roundRect(-capW * 0.36, -capH * 0.34, capW * 0.72, capH * 0.68, Math.max(1, capH * 0.18));
+                    ctx.fill();
+
+                    // 나이테 결선
+                    ctx.strokeStyle = 'rgba(92, 58, 30, 0.38)';
+                    ctx.lineWidth = Math.max(0.6, 0.7 * s);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, Math.min(capW, capH) * 0.2, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.restore();
+                };
+
+                // 우물정(井)자 격자 패턴:
+                // 짝수 층: 좌우 가로 장작 2개(=== 느낌)가 앞뒤로 나란히 놓임
+                // 홀수 층: 좌우 교차 지지대(井의 세로획/교차대)가 양옆과 안쪽에 걸치며 층을 쌓음
+                const remaining = pile.remaining;
+                const rowStepY = 5.0 * s;
+
+                for (let idx = 0; idx < remaining; idx++) {
+                    const layer = Math.floor(idx / 2);
+                    const slotInLayer = idx % 2;
+                    const y = pileY - 2.6 * s - layer * rowStepY;
+
+                    if (layer % 2 === 0) {
+                        // 가로 레일 장작 (우물정자의 가로획)
+                        const x = pileX + (slotInLayer === 0 ? -1.5 * s : 1.5 * s);
+                        const yShift = (slotInLayer === 0 ? -1.4 : 1.4) * s;
+                        const tilt = (slotInLayer === 0 ? -0.04 : 0.04) + Math.sin(idx * 1.7) * 0.02;
+                        drawHorizontalLog(x, y + yShift, 38 * s, 5.6 * s, tilt, idx);
+                    } else {
+                        // 우물정자 교차 지지 장작 (좌측/우측 교차점에 걸치는 단면·대각 장작)
+                        const x = pileX + (slotInLayer === 0 ? -12.5 * s : 12.5 * s);
+                        const yShift = (slotInLayer === 0 ? -0.8 : 0.8) * s;
+                        const tilt = slotInLayer === 0 ? -0.14 : 0.14;
+                        drawCrossPostCap(x, y + yShift, 11.5 * s, 6.4 * s, tilt, idx + 1);
+                    }
+                }
+
+                // 눈 오는 날 우물정자 장작더미 위에 살짝 쌓인 눈
+                if (this.weather === 'snow') {
+                    const topLayer = Math.floor((remaining - 1) / 2);
+                    const topY = pileY - 5.2 * s - topLayer * rowStepY;
+                    ctx.fillStyle = isDay ? 'rgba(255, 255, 255, 0.82)' : 'rgba(226, 238, 248, 0.65)';
+                    ctx.beginPath();
+                    ctx.ellipse(pileX, topY, 17 * s, 2.5 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
 
                 ctx.restore();
             }
@@ -5170,9 +5309,17 @@
             document.getElementById('addLogBtn').addEventListener('click', (e) => {
                 e.stopPropagation();
                 closeAllSubPanels();
-                renderer.stokeFire(48, true);
+                if (renderer.woodPile && renderer.woodPile.remaining <= 0) {
+                    renderer.stokeFire(26, false);
+                    soundEngine.triggerWoodBurst();
+                    showZenMessage('화롯불 옆 장작더미가 비어 새 장작을 가져오는 중이에요. 잠시 후 다시 넣어보세요!');
+                    return;
+                }
+                renderer.stokeFire(24, false);
+                renderer._spawnIncomingLog(48, true);
                 soundEngine.triggerWoodBurst();
-                showZenMessage('새 장작이 날아들어 화구 안에 안착하며 불꽃이 피어오릅니다.');
+                const left = renderer.woodPile ? renderer.woodPile.remaining : 0;
+                showZenMessage(`장작더미에서 장작 1개를 꺼내 화로로 던졌습니다! (남은 장작 ${left}개)`);
             });
 
             document.getElementById('throwBallBtn').addEventListener('click', (e) => {
