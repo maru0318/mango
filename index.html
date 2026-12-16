@@ -297,6 +297,27 @@
         </div>
     </div>
 
+    <!-- 별똥별 소원 빌기 모달 -->
+    <div id="wishModal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div id="wishPaperBox" class="hanji-panel w-full max-w-md rounded-3xl p-5 sm:p-6 space-y-4 border border-indigo-300/35">
+            <div class="flex items-center justify-between">
+                <h2 class="font-serif-kr text-base sm:text-lg font-bold text-indigo-200">🌠 밤하늘 별똥별 소원 빌기</h2>
+                <button id="closeWishModalBtn" type="button" class="text-stone-400 hover:text-white text-sm px-2 py-1 rounded-lg">✕</button>
+            </div>
+            <p class="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                밤하늘을 가르는 별똥별에 간절한 소원을 담아 띄워 보내세요.
+            </p>
+            <textarea id="wishInput" rows="3" placeholder="이루어졌으면 하는 소원을 적어보세요..." class="w-full rounded-2xl bg-black/40 border border-indigo-300/20 p-3 text-xs sm:text-sm text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-indigo-300/60 resize-none"></textarea>
+            <p id="wishFeedback" class="hidden text-xs text-indigo-200 font-serif-kr">
+                소원이 반짝이는 별빛이 되어 밤하늘로 날아갑니다... ✨
+            </p>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button id="cancelWishBtn" type="button" class="px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/15 text-xs sm:text-sm text-stone-200 transition">취소</button>
+                <button id="sendWishBtn" type="button" class="px-4 py-2 rounded-2xl bg-indigo-500/30 hover:bg-indigo-500/40 border border-indigo-300/50 text-xs sm:text-sm font-medium text-indigo-100 transition">별똥별에 소원 빌기</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 하단 컨트롤 독 (한 줄 가로 스크롤) -->
     <footer id="bottomDock" class="ui-layer fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 w-[96%] max-w-4xl pointer-events-none">
         <div class="dock-scroll hanji-panel rounded-3xl p-2 sm:p-2.5 flex items-center gap-2 pointer-events-auto">
@@ -338,6 +359,11 @@
             <button id="toggleLightsBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-white/10 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
                 <span>💡</span>
                 <span id="lightsBtnLabel">알전구 끄기</span>
+            </button>
+
+            <button id="openWishBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-300/35 text-xs sm:text-sm font-medium text-indigo-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
+                <span>🌠</span>
+                <span id="wishBtnLabel">소원 빌기</span>
             </button>
 
             <button id="openWorryBtn" type="button" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs sm:text-sm font-medium text-stone-200 flex items-center gap-1.5 transition shrink-0 whitespace-nowrap">
@@ -778,6 +804,30 @@
                 }
             }
 
+            playShootingStarChime() {
+                if (!this.ctx || !this.isPlaying) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const notes = [880, 1174.66, 1318.51, 1760];
+                    notes.forEach((freq, idx) => {
+                        const t = now + idx * 0.075;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, t);
+                        gain.gain.setValueAtTime(0.0001, t);
+                        gain.gain.linearRampToValueAtTime(0.055, t + 0.015);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+                        osc.connect(gain);
+                        gain.connect(this.masterGain);
+                        osc.start(t);
+                        osc.stop(t + 0.36);
+                    });
+                } catch (err) {
+                    // 무시
+                }
+            }
+
             setVolume(channel, value) {
                 this.volumes[channel] = Math.max(0, Math.min(1, value));
                 if (!this.ctx) return;
@@ -917,6 +967,10 @@
                 this.chickFeeds = [];
                 this.rainSplashes = [];
                 this.snowPuffs = [];
+                this.shootingStars = [];
+                this.floatingWishes = [];
+                this.nextShootingStarTimer = 3.2;
+                this.onShootingStarSpawnCallback = null;
 
                 // 현관문 열림 상태 및 집 안에서 바라보는 말티즈 '봄이'
                 this.frontDoor = {
@@ -1019,21 +1073,28 @@
                 this.onBallEventCallback = null;
 
                 // 앞마당 복슬복슬한 흰 병아리 3마리 (모이를 줄 때마다 닭으로 성장)
-                this.chicks = [0.38, 0.44, 0.66].map((rx, idx) => {
-                    const pos = this._clampToYardFloor(this.width * rx, this.height * (0.76 + idx * 0.04));
+                const initialChickSpots = [
+                    { rx: 0.37, ry: 0.83 },
+                    { rx: 0.42, ry: 0.86 },
+                    { rx: 0.63, ry: 0.84 }
+                ];
+                this.chicks = initialChickSpots.map((spot, idx) => {
+                    const pos = this._clampToYardFloor(this.width * spot.rx, this.height * spot.ry);
                     return {
                         id: idx,
+                        rx: spot.rx,
+                        ry: spot.ry,
                         x: pos.x,
                         y: pos.y,
                         targetX: pos.x,
                         targetY: pos.y,
                         isMoving: false,
-                        facingDir: idx % 2 === 0 ? 1 : -1,
+                        facingDir: idx < 2 ? 1 : -1,
                         walkCycle: idx * 1.4,
                         peckTimer: 0,
                         eatingBurst: 0,
                         headBob: idx * 0.8,
-                        waitTimer: 0.6 + idx * 0.85,
+                        waitTimer: 1.6 + idx * 0.85,
                         scaleJitter: 0.94 + idx * 0.05,
                         feedCount: 0,
                         growthLevel: 0,      // 0: 병아리 -> 1: 성체 흰 닭
@@ -1114,80 +1175,23 @@
                     this.gwangbok.targetX = gbPos.x;
                     this.gwangbok.targetY = gbPos.y;
                 }
-            }
 
-            _clampToYardFloor(x, y) {
-                const minX = this.width * 0.12;
-                const maxX = this.width * 0.88;
-                const minY = this.height * 0.60;
-                const maxY = this.height * 0.90;
-                return {
-                    x: Math.max(minX, Math.min(maxX, x)),
-                    y: Math.max(minY, Math.min(maxY, y))
-                };
-            }
-
-            setTimeOfDay(tod) {
-                if (tod === 'day' || tod === 'sunset') {
-                    this.timeOfDay = tod;
-                } else {
-                    this.timeOfDay = 'night';
-                }
-                this.lightsOn = this.timeOfDay !== 'day';
-            }
-
-            setWeather(weatherType) {
-                this.weather = weatherType;
-                if (weatherType !== 'rain') {
-                    this.rainSplashes = [];
-                }
-                if (weatherType === 'snow') {
-                    this._startSnowFrolic();
-                } else {
-                    this.snowPuffs = [];
-                }
-            }
-
-            /**
-             * 눈 오는 날 방울이와 광복이가 신나서 마당을 뛰어놀기 시작
-             */
-            _startSnowFrolic() {
-                const s = this.scale;
-                if (this.dog) {
-                    this.dog.happyBoost = 1.0;
-                    this.dog.earTwitch = 1.0;
-                    this.dog.snowPlayTimer = 0.05;
-                    this.dog.snowPlayPause = 0;
-                    this._pickSnowFrolicTarget('bangul');
-                    for (let i = 0; i < 4; i++) {
-                        this.loveHearts.push({
-                            x: this.dog.x + (Math.random() - 0.5) * 32 * s,
-                            y: this.dog.y - (46 + Math.random() * 14) * s,
-                            vx: (Math.random() - 0.5) * 14 * s,
-                            vy: -(20 + Math.random() * 16) * s,
-                            size: (10 + Math.random() * 4) * s,
-                            alpha: 1.0,
-                            phase: Math.random() * Math.PI * 2
-                        });
-                    }
-                }
-                if (this.gwangbok) {
-                    this.gwangbok.happyBoost = 1.0;
-                    this.gwangbok.earTwitch = 1.0;
-                    this.gwangbok.snowPlayTimer = 0.1;
-                    this.gwangbok.snowPlayPause = 0;
-                    this._pickSnowFrolicTarget('gwangbok');
-                    this.triggerGwangbokBark();
-                    for (let i = 0; i < 4; i++) {
-                        this.loveHearts.push({
-                            x: this.gwangbok.x + (Math.random() - 0.5) * 32 * s,
-                            y: this.gwangbok.y - (46 + Math.random() * 14) * s,
-                            vx: (Math.random() - 0.5) * 14 * s,
-                            vy: -(20 + Math.random() * 16) * s,
-                            size: (10 + Math.random() * 4) * s,
-                            alpha: 1.0,
-                            phase: Math.random() * Math.PI * 2
-                        });
+                if (this.chicks && this.chicks.length) {
+                    for (const ck of this.chicks) {
+                        const basePos = this._clampToYardFloor(
+                            ck.isMoving ? ck.targetX : this.width * (ck.rx ?? 0.4),
+                            ck.isMoving ? ck.targetY : this.height * (ck.ry ?? 0.84)
+                        );
+                        if (!ck.isMoving) {
+                            ck.x = basePos.x;
+                            ck.y = basePos.y;
+                        } else {
+                            const clampedCur = this._clampToYardFloor(ck.x, ck.y);
+                            ck.x = clampedCur.x;
+                            ck.y = clampedCur.y;
+                        }
+                        ck.targetX = basePos.x;
+                        ck.targetY = basePos.y;
                     }
                 }
             }
@@ -1240,6 +1244,36 @@
                         alpha: 0.85
                     });
                 }
+            }
+
+            _clampToYardFloor(x, y) {
+                const minX = this.width * 0.11;
+                const maxX = this.width * 0.89;
+                const minY = this.height * 0.58;
+                const maxY = this.height * 0.92;
+                return {
+                    x: Math.max(minX, Math.min(maxX, x)),
+                    y: Math.max(minY, Math.min(maxY, y))
+                };
+            }
+
+            setTimeOfDay(tod) {
+                if (tod === 'day' || tod === 'sunset' || tod === 'night') {
+                    this.timeOfDay = tod;
+                    this.lightsOn = tod !== 'day';
+                }
+                return this.timeOfDay;
+            }
+
+            setWeather(weatherType) {
+                if (weatherType === 'clear' || weatherType === 'snow' || weatherType === 'rain') {
+                    this.weather = weatherType;
+                    if (weatherType === 'snow') {
+                        this._pickSnowFrolicTarget('bangul');
+                        this._pickSnowFrolicTarget('gwangbok');
+                    }
+                }
+                return this.weather;
             }
 
             toggleLights() {
@@ -1465,6 +1499,90 @@
 
             isPointOnYardFloor(x, y) {
                 return y >= this.height * 0.56 && y <= this.height * 0.95 && x >= this.width * 0.08 && x <= this.width * 0.92;
+            }
+
+            isPointInNightSky(x, y) {
+                return y < this.height * 0.42 && !this.isPointOnChiminea(x, y) && !this.isPointOnFrontDoor(x, y);
+            }
+
+            spawnShootingStar(customStartX = null, customStartY = null) {
+                const s = this.scale;
+                const fromRight = Math.random() > 0.3;
+                const startX = customStartX !== null
+                    ? customStartX
+                    : (fromRight ? this.width * (0.58 + Math.random() * 0.36) : this.width * (0.08 + Math.random() * 0.36));
+                const startY = customStartY !== null
+                    ? Math.min(customStartY, this.height * 0.24)
+                    : this.height * (0.04 + Math.random() * 0.14);
+
+                const dirX = fromRight ? -1 : 1;
+                const speed = (460 + Math.random() * 160) * s;
+                const angle = fromRight ? (Math.PI - (0.34 + Math.random() * 0.14)) : (0.34 + Math.random() * 0.14);
+
+                this.shootingStars.push({
+                    x: startX,
+                    y: startY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    length: (95 + Math.random() * 55) * s,
+                    life: 1.35,
+                    maxLife: 1.35,
+                    size: (2.6 + Math.random() * 1.1) * s,
+                    dirX
+                });
+
+                if (typeof this.onShootingStarSpawnCallback === 'function') {
+                    this.onShootingStarSpawnCallback();
+                }
+            }
+
+            hasActiveShootingStar() {
+                return this.shootingStars && this.shootingStars.length > 0;
+            }
+
+            makeWishOnStar(wishText = '') {
+                const s = this.scale;
+                if (this.timeOfDay !== 'night') {
+                    this.setTimeOfDay('night');
+                }
+                if (!this.hasActiveShootingStar()) {
+                    this.spawnShootingStar();
+                }
+
+                const cleanText = (wishText || '').trim();
+                const displayLabel = cleanText
+                    ? (cleanText.length > 18 ? cleanText.slice(0, 18) + '…' : cleanText)
+                    : '마음속 소원이 이루어지길 ✨';
+
+                this.floatingWishes.push({
+                    text: `🌠 ${displayLabel}`,
+                    x: this.width * 0.5,
+                    y: this.height * 0.52,
+                    vx: (Math.random() - 0.5) * 14 * s,
+                    vy: -34 * s,
+                    alpha: 1.0,
+                    life: 3.4,
+                    phase: Math.random() * Math.PI * 2
+                });
+
+                for (let i = 0; i < 24; i++) {
+                    this.sparkles.push({
+                        x: this.width * (0.35 + Math.random() * 0.3),
+                        y: this.height * (0.25 + Math.random() * 0.25),
+                        vx: (Math.random() - 0.5) * 48 * s,
+                        vy: -(22 + Math.random() * 44) * s,
+                        size: (2.2 + Math.random() * 2.4) * s,
+                        life: 1.0 + Math.random() * 0.6,
+                        alpha: 1.0
+                    });
+                }
+
+                this.dog.happyBoost = 1.0;
+                this.dog.earTwitch = 1.0;
+                if (this.gwangbok) {
+                    this.gwangbok.happyBoost = 1.0;
+                    this.gwangbok.earTwitch = 1.0;
+                }
             }
 
             isPointOnChiminea(x, y) {
@@ -2688,6 +2806,47 @@
                     }
                 }
 
+                // 밤하늘 별똥별 자동 출현 및 이동 업데이트
+                if (this.timeOfDay === 'night' && this.weather === 'clear') {
+                    this.nextShootingStarTimer -= 0.016;
+                    if (this.nextShootingStarTimer <= 0) {
+                        this.spawnShootingStar();
+                        this.nextShootingStarTimer = 11 + Math.random() * 9;
+                    }
+                }
+
+                for (let i = this.shootingStars.length - 1; i >= 0; i--) {
+                    const st = this.shootingStars[i];
+                    st.life -= 0.016;
+                    st.x += st.vx * 0.016;
+                    st.y += st.vy * 0.016;
+                    if (Math.random() < 0.55) {
+                        this.sparkles.push({
+                            x: st.x + (Math.random() - 0.5) * 6 * this.scale,
+                            y: st.y + (Math.random() - 0.5) * 6 * this.scale,
+                            vx: (Math.random() - 0.5) * 14 * this.scale,
+                            vy: (Math.random() - 0.5) * 14 * this.scale,
+                            size: (1.3 + Math.random() * 1.4) * this.scale,
+                            life: 0.45 + Math.random() * 0.25,
+                            alpha: 0.9
+                        });
+                    }
+                    if (st.life <= 0 || st.y > this.height * 0.54 || st.x < -120 || st.x > this.width + 120) {
+                        this.shootingStars.splice(i, 1);
+                    }
+                }
+
+                for (let i = this.floatingWishes.length - 1; i >= 0; i--) {
+                    const fw = this.floatingWishes[i];
+                    fw.life -= 0.016;
+                    fw.x += (fw.vx + Math.sin(this.time * 2.4 + fw.phase) * 10 * this.scale) * 0.016;
+                    fw.y += fw.vy * 0.016;
+                    fw.alpha = Math.min(1, fw.life / 1.1);
+                    if (fw.life <= 0) {
+                        this.floatingWishes.splice(i, 1);
+                    }
+                }
+
                 for (const c of this.clouds) {
                     c.x += c.speed * 0.016;
                     if (c.x > 1.25) c.x = -0.25;
@@ -2804,12 +2963,18 @@
                         ctx.arc(star.x * w, star.y * h, star.size, 0, Math.PI * 2);
                         ctx.fill();
                     }
-                } else if (isDay && this.weather === 'clear') {
-                    const sunX = w * 0.16;
-                    const sunY = h * 0.1;
-                    const halo = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, 80);
-                    halo.addColorStop(0, 'rgba(255, 248, 210, 0.95)');
-                    halo.addColorStop(1, 'rgba(255, 230, 160, 0)');
+                }
+
+                this._drawShootingStars(ctx);
+                this._drawFloatingWishes(ctx);
+
+                if (isDay && this.weather === 'clear') {
+                    const sunX = w * 0.82;
+                    const sunY = h * 0.16;
+                    const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 80);
+                    halo.addColorStop(0, 'rgba(255, 250, 225, 0.95)');
+                    halo.addColorStop(0.4, 'rgba(255, 232, 165, 0.42)');
+                    halo.addColorStop(1, 'rgba(255, 232, 165, 0)');
                     ctx.fillStyle = halo;
                     ctx.beginPath();
                     ctx.arc(sunX, sunY, 80, 0, Math.PI * 2);
@@ -2843,12 +3008,86 @@
                                 ? `rgba(38, 44, 54, ${cloudAlpha})`
                                 : `rgba(235, 242, 248, ${cloudAlpha})`);
                         ctx.beginPath();
-                        ctx.ellipse(cx, cy, c.w * 0.5, c.h * 0.45, 0, 0, Math.PI * 2);
-                        ctx.ellipse(cx - c.w * 0.25, cy + 4, c.w * 0.34, c.h * 0.36, 0, 0, Math.PI * 2);
+                        ctx.ellipse(cx, cy, c.w * 0.5, c.h * 0.5, 0, 0, Math.PI * 2);
+                        ctx.ellipse(cx - c.w * 0.25, cy + 4, c.w * 0.35, c.h * 0.38, 0, 0, Math.PI * 2);
                         ctx.ellipse(cx + c.w * 0.26, cy + 5, c.w * 0.36, c.h * 0.35, 0, 0, Math.PI * 2);
                         ctx.fill();
                     }
                 }
+            }
+
+            _drawShootingStars(ctx) {
+                if (!this.shootingStars || !this.shootingStars.length) return;
+                const s = this.scale;
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+
+                for (const st of this.shootingStars) {
+                    const progress = 1 - st.life / st.maxLife;
+                    const fade = Math.sin(Math.min(1, progress) * Math.PI);
+                    const alpha = Math.max(0, Math.min(1, fade * 1.25));
+                    const speed = Math.hypot(st.vx, st.vy) || 1;
+                    const ux = st.vx / speed;
+                    const uy = st.vy / speed;
+                    const tailX = st.x - ux * st.length;
+                    const tailY = st.y - uy * st.length;
+
+                    const tailGrad = ctx.createLinearGradient(st.x, st.y, tailX, tailY);
+                    tailGrad.addColorStop(0, `rgba(255, 253, 235, ${alpha})`);
+                    tailGrad.addColorStop(0.28, `rgba(199, 210, 254, ${alpha * 0.78})`);
+                    tailGrad.addColorStop(0.7, `rgba(129, 140, 248, ${alpha * 0.28})`);
+                    tailGrad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+
+                    ctx.strokeStyle = tailGrad;
+                    ctx.lineWidth = st.size * 1.35;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(st.x, st.y);
+                    ctx.lineTo(tailX, tailY);
+                    ctx.stroke();
+
+                    const headGlow = ctx.createRadialGradient(st.x, st.y, 0.5, st.x, st.y, st.size * 6.5);
+                    headGlow.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+                    headGlow.addColorStop(0.45, `rgba(224, 231, 255, ${alpha * 0.65})`);
+                    headGlow.addColorStop(1, 'rgba(165, 180, 252, 0)');
+                    ctx.fillStyle = headGlow;
+                    ctx.beginPath();
+                    ctx.arc(st.x, st.y, st.size * 6.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            _drawFloatingWishes(ctx) {
+                if (!this.floatingWishes || !this.floatingWishes.length) return;
+                const s = this.scale;
+                ctx.save();
+                ctx.font = `600 ${Math.round(13.5 * s)}px "Noto Serif KR", "Noto Sans KR", serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                for (const fw of this.floatingWishes) {
+                    const alpha = Math.max(0, fw.alpha);
+                    if (alpha <= 0.01) continue;
+                    const metrics = ctx.measureText(fw.text);
+                    const boxW = metrics.width + 26 * s;
+                    const boxH = 28 * s;
+
+                    ctx.globalAlpha = alpha;
+                    ctx.fillStyle = 'rgba(24, 24, 48, 0.78)';
+                    ctx.strokeStyle = 'rgba(199, 210, 254, 0.65)';
+                    ctx.lineWidth = 1.2 * s;
+                    ctx.beginPath();
+                    ctx.roundRect(fw.x - boxW * 0.5, fw.y - boxH * 0.5, boxW, boxH, boxH * 0.5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#e0e7ff';
+                    ctx.fillText(fw.text, fw.x, fw.y + 0.5 * s);
+                }
+
+                ctx.restore();
             }
 
             /**
@@ -5245,10 +5484,10 @@
 
             const zenQuotes = [
                 '마당 바닥을 클릭해 방울이를 부르거나 화로를 터치해 불꽃을 피워보세요',
+                '밤하늘을 클릭하거나 소원 빌기 버튼을 눌러 별똥별에 소원을 빌어보세요',
                 '공 던지기 버튼을 누르면 방울이와 광복이가 테니스공을 물러 달려갑니다',
                 '장작 넣기 버튼을 누르면 새 장작이 포물선을 그리며 화구로 들어갑니다',
-                '상단에서 낮·노을·밤 시간대와 맑음·눈·비 날씨를 바꿔보세요',
-                '다 자란 흰 닭이 낳은 달걀을 클릭해 마당 바구니에 모아보세요'
+                '상단에서 낮·노을·밤 시간대와 맑음·눈·비 날씨를 바꿔보세요'
             ];
             let quoteIndex = 0;
             const zenQuoteEl = document.getElementById('zenQuoteText');
@@ -5368,6 +5607,72 @@
                 soundEngine.setAutoCricket(e.target.checked);
             });
 
+            // 별똥별 소원 빌기 모달 및 이벤트 연결
+            const wishModal = document.getElementById('wishModal');
+            const wishPaperBox = document.getElementById('wishPaperBox');
+            const wishInput = document.getElementById('wishInput');
+            const wishFeedback = document.getElementById('wishFeedback');
+            const sendWishBtn = document.getElementById('sendWishBtn');
+            const wishBtnLabel = document.getElementById('wishBtnLabel');
+            const timeOfDaySelector = document.getElementById('timeOfDaySelector');
+
+            renderer.onShootingStarSpawnCallback = () => {
+                soundEngine.playShootingStarChime();
+                if (wishBtnLabel) {
+                    wishBtnLabel.textContent = '별똥별 소원 빌기 ✨';
+                    setTimeout(() => {
+                        if (wishBtnLabel) wishBtnLabel.textContent = '소원 빌기';
+                    }, 3200);
+                }
+                showZenMessage('🌠 밤하늘에 별똥별이 떨어집니다! 지금 소원을 빌어보세요!');
+            };
+
+            function openWishModal() {
+                closeAllSubPanels();
+                if (renderer.timeOfDay !== 'night') {
+                    renderer.setTimeOfDay('night');
+                    if (timeOfDaySelector) timeOfDaySelector.value = 'night';
+                    syncLightsButtonUI(renderer.lightsOn);
+                }
+                if (!renderer.hasActiveShootingStar()) {
+                    renderer.spawnShootingStar();
+                }
+                wishPaperBox.classList.remove('burning-paper');
+                wishFeedback.classList.add('hidden');
+                wishInput.value = '';
+                wishInput.disabled = false;
+                sendWishBtn.disabled = false;
+                wishModal.classList.remove('hidden');
+            }
+
+            function closeWishModal() {
+                wishModal.classList.add('hidden');
+            }
+
+            document.getElementById('openWishBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                openWishModal();
+            });
+            document.getElementById('closeWishModalBtn').addEventListener('click', closeWishModal);
+            document.getElementById('cancelWishBtn').addEventListener('click', closeWishModal);
+
+            sendWishBtn.addEventListener('click', () => {
+                if (sendWishBtn.disabled) return;
+                sendWishBtn.disabled = true;
+                wishInput.disabled = true;
+                const wishText = wishInput.value;
+                wishFeedback.classList.remove('hidden');
+
+                renderer.makeWishOnStar(wishText);
+                soundEngine.playShootingStarChime();
+                soundEngine.playDogHappyChime();
+
+                setTimeout(() => {
+                    closeWishModal();
+                    showZenMessage('별똥별에 담은 소원이 밤하늘 별빛 속으로 전해졌습니다! ✨');
+                }, 950);
+            });
+
             const worryModal = document.getElementById('worryModal');
             const worryPaperBox = document.getElementById('worryPaperBox');
             const worryInput = document.getElementById('worryInput');
@@ -5474,6 +5779,11 @@
 
                 if (renderer.isPointOnYardFloor(clickX, clickY)) {
                     renderer.moveDogTo(clickX, clickY);
+                    return;
+                }
+
+                if (renderer.timeOfDay === 'night' && renderer.isPointInNightSky(clickX, clickY)) {
+                    renderer.spawnShootingStar(clickX, clickY);
                     return;
                 }
 
