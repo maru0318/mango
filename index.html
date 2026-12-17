@@ -1268,6 +1268,17 @@
             setWeather(weatherType) {
                 if (weatherType === 'clear' || weatherType === 'snow' || weatherType === 'rain') {
                     this.weather = weatherType;
+                    if (this.frontDoor) {
+                        if (weatherType === 'snow') {
+                            this.frontDoor.isOpen = true;
+                            if (this.bomi) {
+                                this.bomi.happyBoost = 0.95;
+                                this.bomi.isBlinking = false;
+                            }
+                        } else {
+                            this.frontDoor.isOpen = false;
+                        }
+                    }
                     if (weatherType === 'snow') {
                         this._pickSnowFrolicTarget('bangul');
                         this._pickSnowFrolicTarget('gwangbok');
@@ -5885,7 +5896,7 @@
                 soundEngine.setWeatherAmbient(wType);
                 if (wType === 'snow') {
                     soundEngine.playDogHappyChime();
-                    showZenMessage('눈이 내리자 방울이와 광복이가 신나서 앞마당을 폴짝폴짝 뛰어다닙니다! ❄️');
+                    showZenMessage('눈이 내리자 현관문이 열리고 방울이와 광복이가 신나서 앞마당을 폴짝폴짝 뛰어다닙니다! ❄️');
                 } else {
                     showZenMessage(`앞마당 날씨가 「${weatherNames[wType]}」으로 바뀌었습니다.`);
                 }
