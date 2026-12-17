@@ -169,7 +169,6 @@
     <header id="topBar" class="ui-layer fixed top-0 left-0 right-0 p-3 sm:p-5 flex items-center justify-between gap-2 pointer-events-none">
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
             <div class="hanji-panel px-3 py-2 rounded-2xl flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse-slow"></span>
                 <select id="timeOfDaySelector" aria-label="시간대 선택" class="bg-transparent text-xs sm:text-sm text-amber-200 focus:outline-none cursor-pointer pr-0.5 font-serif-kr">
                     <option value="day" class="bg-stone-900 text-stone-100">낮</option>
                     <option value="sunset" class="bg-stone-900 text-stone-100">노을</option>
@@ -2962,217 +2961,443 @@
                 ctx.restore();
 
                 this._drawLoveHearts(ctx);
+                this._drawFloatingWishes(ctx);
                 this._drawWeatherForeground(ctx, w, h);
             }
 
+            /**
+             * 시간대(낮/노을/밤) 및 날씨에 따른 하늘, 달/해, 별, 별똥별, 구름 렌더링
+             */
             _drawSkyByTimeAndWeather(ctx, w, h) {
-                const grad = ctx.createLinearGradient(0, 0, 0, h * 0.56);
                 const isDay = this.timeOfDay === 'day';
                 const isSunset = this.timeOfDay === 'sunset';
+                const isNight = this.timeOfDay === 'night';
+                const s = this.scale;
 
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.56);
                 if (isDay) {
-                    grad.addColorStop(0, this.weather === 'clear' ? '#2c76c4' : '#64748b');
-                    grad.addColorStop(0.65, this.weather === 'clear' ? '#7ec0ee' : '#94a3b8');
-                    grad.addColorStop(1, '#dce9f5');
+                    if (this.weather === 'rain') {
+                        skyGrad.addColorStop(0, '#5a6b7c');
+                        skyGrad.addColorStop(1, '#8fa0b0');
+                    } else if (this.weather === 'snow') {
+                        skyGrad.addColorStop(0, '#b8c9d9');
+                        skyGrad.addColorStop(1, '#e6eef5');
+                    } else {
+                        skyGrad.addColorStop(0, '#4a90d9');
+                        skyGrad.addColorStop(1, '#b8dcf7');
+                    }
                 } else if (isSunset) {
-                    grad.addColorStop(0, this.weather === 'clear' ? '#241b47' : '#3a2b42');
-                    grad.addColorStop(0.45, this.weather === 'clear' ? '#8f3b5c' : '#6e3d4c');
-                    grad.addColorStop(0.78, this.weather === 'clear' ? '#d96b38' : '#9e5438');
-                    grad.addColorStop(1, this.weather === 'clear' ? '#f6ad55' : '#b87648');
+                    skyGrad.addColorStop(0, '#2a2344');
+                    skyGrad.addColorStop(0.5, '#9d4b57');
+                    skyGrad.addColorStop(1, '#f4a261');
                 } else {
-                    grad.addColorStop(0, '#040609');
-                    grad.addColorStop(0.55, '#0b0e14');
-                    grad.addColorStop(1, '#16181c');
+                    skyGrad.addColorStop(0, '#070a10');
+                    skyGrad.addColorStop(0.6, '#0f1622');
+                    skyGrad.addColorStop(1, '#1a2230');
                 }
-
-                ctx.fillStyle = grad;
+                ctx.fillStyle = skyGrad;
                 ctx.fillRect(0, 0, w, h * 0.56);
 
-                if (!isDay && !isSunset && this.weather === 'clear') {
-                    for (const star of this.stars) {
-                        const twinkle = 0.25 + 0.65 * Math.sin(this.time * star.speed + star.phase);
-                        ctx.fillStyle = `rgba(235, 240, 255, ${twinkle * 0.7})`;
+                // 밤하늘 별빛
+                if (isNight && this.weather === 'clear') {
+                    ctx.save();
+                    for (const st of this.stars) {
+                        const twinkle = 0.45 + 0.55 * Math.sin(this.time * st.speed + st.phase);
+                        ctx.fillStyle = `rgba(255, 252, 235, ${twinkle * 0.85})`;
                         ctx.beginPath();
-                        ctx.arc(star.x * w, star.y * h, star.size, 0, Math.PI * 2);
+                        ctx.arc(st.x * w, st.y * h, st.size * s, 0, Math.PI * 2);
                         ctx.fill();
                     }
+                    ctx.restore();
                 }
 
-                this._drawShootingStars(ctx);
-                this._drawFloatingWishes(ctx);
-
-                if (isDay && this.weather === 'clear') {
-                    const sunX = w * 0.82;
-                    const sunY = h * 0.16;
-                    const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 80);
-                    halo.addColorStop(0, 'rgba(255, 250, 225, 0.95)');
-                    halo.addColorStop(0.4, 'rgba(255, 232, 165, 0.42)');
-                    halo.addColorStop(1, 'rgba(255, 232, 165, 0)');
-                    ctx.fillStyle = halo;
+                // 달 또는 해
+                const orbX = w * 0.82;
+                const orbY = h * 0.27;
+                if (isNight && this.weather !== 'rain') {
+                    const moonGlow = ctx.createRadialGradient(orbX, orbY, 4 * s, orbX, orbY, 54 * s);
+                    moonGlow.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
+                    moonGlow.addColorStop(1, 'rgba(254, 249, 195, 0)');
+                    ctx.fillStyle = moonGlow;
                     ctx.beginPath();
-                    ctx.arc(sunX, sunY, 80, 0, Math.PI * 2);
-                    ctx.fill();
-                } else if (isSunset && this.weather === 'clear') {
-                    const sunX = w * 0.14;
-                    const sunY = h * 0.36;
-                    const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 130);
-                    halo.addColorStop(0, 'rgba(255, 224, 150, 0.92)');
-                    halo.addColorStop(0.35, 'rgba(251, 146, 60, 0.48)');
-                    halo.addColorStop(1, 'rgba(225, 29, 72, 0)');
-                    ctx.fillStyle = halo;
-                    ctx.beginPath();
-                    ctx.arc(sunX, sunY, 130, 0, Math.PI * 2);
+                    ctx.arc(orbX, orbY, 54 * s, 0, Math.PI * 2);
                     ctx.fill();
 
-                    ctx.fillStyle = '#fed7aa';
+                    ctx.fillStyle = '#fef3c7';
                     ctx.beginPath();
-                    ctx.arc(sunX, sunY, 22, 0, Math.PI * 2);
+                    ctx.arc(orbX, orbY, 18 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (isDay && this.weather === 'clear') {
+                    const sunGlow = ctx.createRadialGradient(orbX, orbY, 6 * s, orbX, orbY, 68 * s);
+                    sunGlow.addColorStop(0, 'rgba(255, 250, 205, 0.9)');
+                    sunGlow.addColorStop(1, 'rgba(255, 230, 128, 0)');
+                    ctx.fillStyle = sunGlow;
+                    ctx.beginPath();
+                    ctx.arc(orbX, orbY, 68 * s, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(orbX, orbY, 22 * s, 0, Math.PI * 2);
                     ctx.fill();
                 }
 
-                if (this.weather === 'rain' || this.weather === 'snow') {
-                    const cloudAlpha = 0.52;
+                // 구름
+                if (this.clouds && this.clouds.length) {
+                    ctx.save();
                     for (const c of this.clouds) {
                         const cx = c.x * w;
-                        const cy = c.y * h;
-                        ctx.fillStyle = isSunset
-                            ? `rgba(110, 56, 66, ${cloudAlpha})`
-                            : (!isDay
-                                ? `rgba(38, 44, 54, ${cloudAlpha})`
-                                : `rgba(235, 242, 248, ${cloudAlpha})`);
+                        const cy = c.y * h + h * 0.14;
+                        ctx.fillStyle = isNight
+                            ? 'rgba(100, 116, 139, 0.16)'
+                            : (isSunset ? 'rgba(253, 186, 116, 0.25)' : 'rgba(255, 255, 255, 0.42)');
                         ctx.beginPath();
-                        ctx.ellipse(cx, cy, c.w * 0.5, c.h * 0.5, 0, 0, Math.PI * 2);
-                        ctx.ellipse(cx - c.w * 0.25, cy + 4, c.w * 0.35, c.h * 0.38, 0, 0, Math.PI * 2);
-                        ctx.ellipse(cx + c.w * 0.26, cy + 5, c.w * 0.36, c.h * 0.35, 0, 0, Math.PI * 2);
+                        ctx.ellipse(cx, cy, c.w * 0.5 * s, c.h * 0.5 * s, 0, 0, Math.PI * 2);
                         ctx.fill();
                     }
+                    ctx.restore();
+                }
+
+                // 별똥별
+                if (this.shootingStars && this.shootingStars.length) {
+                    ctx.save();
+                    for (const st of this.shootingStars) {
+                        const alpha = Math.max(0, st.life / st.maxLife);
+                        const len = Math.hypot(st.vx, st.vy) || 1;
+                        const tailX = st.x - (st.vx / len) * st.length;
+                        const tailY = st.y - (st.vy / len) * st.length;
+                        const grad = ctx.createLinearGradient(st.x, st.y, tailX, tailY);
+                        grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+                        grad.addColorStop(0.35, `rgba(199, 210, 254, ${alpha * 0.65})`);
+                        grad.addColorStop(1, 'rgba(199, 210, 254, 0)');
+                        ctx.strokeStyle = grad;
+                        ctx.lineWidth = st.size;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(st.x, st.y);
+                        ctx.lineTo(tailX, tailY);
+                        ctx.stroke();
+
+                        ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                        ctx.beginPath();
+                        ctx.arc(st.x, st.y, st.size * 0.85, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
                 }
             }
 
-            _drawShootingStars(ctx) {
-                if (!this.shootingStars || !this.shootingStars.length) return;
-                const s = this.scale;
-                ctx.save();
-                ctx.globalCompositeOperation = 'lighter';
-
-                for (const st of this.shootingStars) {
-                    const progress = 1 - st.life / st.maxLife;
-                    const fade = Math.sin(Math.min(1, progress) * Math.PI);
-                    const alpha = Math.max(0, Math.min(1, fade * 1.25));
-                    const speed = Math.hypot(st.vx, st.vy) || 1;
-                    const ux = st.vx / speed;
-                    const uy = st.vy / speed;
-                    const tailX = st.x - ux * st.length;
-                    const tailY = st.y - uy * st.length;
-
-                    const tailGrad = ctx.createLinearGradient(st.x, st.y, tailX, tailY);
-                    tailGrad.addColorStop(0, `rgba(255, 253, 235, ${alpha})`);
-                    tailGrad.addColorStop(0.28, `rgba(199, 210, 254, ${alpha * 0.78})`);
-                    tailGrad.addColorStop(0.7, `rgba(129, 140, 248, ${alpha * 0.28})`);
-                    tailGrad.addColorStop(1, 'rgba(99, 102, 241, 0)');
-
-                    ctx.strokeStyle = tailGrad;
-                    ctx.lineWidth = st.size * 1.35;
-                    ctx.lineCap = 'round';
-                    ctx.beginPath();
-                    ctx.moveTo(st.x, st.y);
-                    ctx.lineTo(tailX, tailY);
-                    ctx.stroke();
-
-                    const headGlow = ctx.createRadialGradient(st.x, st.y, 0.5, st.x, st.y, st.size * 6.5);
-                    headGlow.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
-                    headGlow.addColorStop(0.45, `rgba(224, 231, 255, ${alpha * 0.65})`);
-                    headGlow.addColorStop(1, 'rgba(165, 180, 252, 0)');
-                    ctx.fillStyle = headGlow;
-                    ctx.beginPath();
-                    ctx.arc(st.x, st.y, st.size * 6.5, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                ctx.restore();
-            }
-
+            /**
+             * 밤하늘로 떠오르는 별똥별 소원 텍스트 렌더링
+             */
             _drawFloatingWishes(ctx) {
                 if (!this.floatingWishes || !this.floatingWishes.length) return;
                 const s = this.scale;
                 ctx.save();
-                ctx.font = `600 ${Math.round(13.5 * s)}px "Noto Serif KR", "Noto Sans KR", serif`;
+                ctx.font = `600 ${Math.round(14 * s)}px "Noto Serif KR", "Noto Sans KR", serif`;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-
                 for (const fw of this.floatingWishes) {
-                    const alpha = Math.max(0, fw.alpha);
-                    if (alpha <= 0.01) continue;
-                    const metrics = ctx.measureText(fw.text);
-                    const boxW = metrics.width + 26 * s;
-                    const boxH = 28 * s;
-
-                    ctx.globalAlpha = alpha;
-                    ctx.fillStyle = 'rgba(24, 24, 48, 0.78)';
-                    ctx.strokeStyle = 'rgba(199, 210, 254, 0.65)';
-                    ctx.lineWidth = 1.2 * s;
-                    ctx.beginPath();
-                    ctx.roundRect(fw.x - boxW * 0.5, fw.y - boxH * 0.5, boxW, boxH, boxH * 0.5);
-                    ctx.fill();
-                    ctx.stroke();
-
+                    ctx.globalAlpha = Math.max(0, fw.alpha);
                     ctx.fillStyle = '#e0e7ff';
-                    ctx.fillText(fw.text, fw.x, fw.y + 0.5 * s);
+                    ctx.shadowColor = 'rgba(129, 140, 248, 0.85)';
+                    ctx.shadowBlur = 10 * s;
+                    ctx.fillText(fw.text, fw.x, fw.y);
                 }
-
                 ctx.restore();
             }
 
             /**
-             * 벽돌 외벽·현관문·창문·계단·크리스마스 트리 렌더링
+             * 앞마당 뒤쪽 벽돌집(반듯한 좌우 클리핑 + 정면 기와지붕 + 현관문·봄이 + 창문 + 시계 + 트리 + 광복이 집) 렌더링
              */
             _drawYardBackgroundBuildings(ctx, w, h) {
-                const horizonY = h * 0.54;
+                const s = this.scale;
                 const isDay = this.timeOfDay === 'day';
                 const isSunset = this.timeOfDay === 'sunset';
-                const s = this.scale;
+                const horizonY = h * 0.54;
+                const houseX = w * 0.21;
+                const houseW = w * 0.74;
+                const houseH = 128 * s;
+                const houseY = horizonY - houseH;
 
                 ctx.save();
 
-                const houseX = w * 0.20;
-                const houseW = w * 0.78;
-                const houseH = 132 * s;
-                const houseY = horizonY - houseH;
+                // 벽돌 외벽 (ctx.clip()으로 좌우 벽 끝을 반듯한 직선으로 마감)
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(houseX, houseY, houseW, houseH);
+                ctx.clip();
 
-                ctx.fillStyle = isDay ? '#b86348' : (isSunset ? '#8e4533' : '#582e22');
+                // 밝은 회백색 줄눈(메지) 베이스
+                ctx.fillStyle = isDay ? '#d8d2c7' : (isSunset ? '#9e9285' : '#46413b');
                 ctx.fillRect(houseX, houseY, houseW, houseH);
 
-                const brickW = Math.max(10, 16 * s);
-                const brickH = Math.max(5, 7.5 * s);
+                const brickW = 28 * s;
+                const brickH = 10 * s;
+                const mortar = Math.max(1.2, 2.0 * s);
+                const rowStep = brickH + mortar;
+                const colStep = brickW + mortar;
+                const palette = isDay
+                    ? ['#b56142', '#a8573a', '#c06d4d', '#9e4f34']
+                    : (isSunset ? ['#8b4933', '#7e402c', '#96513a', '#753b28'] : ['#4a281d', '#402218', '#542e22', '#391e15']);
+
                 let rowIdx = 0;
-                for (let by = houseY + 2 * s; by < horizonY - 2 * s; by += brickH + 2 * s) {
-                    const offsetX = (rowIdx % 2 === 0) ? 0 : -(brickW + 2 * s) * 0.5;
-                    for (let bx = houseX + offsetX; bx < houseX + houseW; bx += brickW + 2 * s) {
-                        const toneSeed = Math.abs(Math.sin(bx * 0.13 + by * 0.29));
-                        if (isDay) {
-                            if (toneSeed > 0.72) ctx.fillStyle = '#c87255';
-                            else if (toneSeed > 0.35) ctx.fillStyle = '#b45c40';
-                            else ctx.fillStyle = '#9c4c33';
-                        } else if (isSunset) {
-                            if (toneSeed > 0.72) ctx.fillStyle = '#a6533c';
-                            else if (toneSeed > 0.35) ctx.fillStyle = '#8b412e';
-                            else ctx.fillStyle = '#6f3223';
-                        } else {
-                            if (toneSeed > 0.72) ctx.fillStyle = '#6c392b';
-                            else if (toneSeed > 0.35) ctx.fillStyle = '#562c20';
-                            else ctx.fillStyle = '#432118';
-                        }
+                for (let by = houseY; by < houseY + houseH; by += rowStep) {
+                    const offset = (rowIdx % 2 === 1) ? colStep * 0.5 : 0;
+                    let colIdx = 0;
+                    for (let bx = houseX - offset; bx < houseX + houseW + colStep; bx += colStep) {
+                        ctx.fillStyle = palette[(rowIdx * 7 + colIdx * 3) % palette.length];
                         ctx.fillRect(bx, by, brickW, brickH);
+                        // 은은한 가로 물결 질감
+                        ctx.strokeStyle = isDay ? 'rgba(255, 224, 198, 0.14)' : 'rgba(255, 255, 255, 0.05)';
+                        ctx.lineWidth = 0.8 * s;
+                        ctx.beginPath();
+                        ctx.moveTo(bx + 2 * s, by + brickH * 0.52);
+                        ctx.quadraticCurveTo(bx + brickW * 0.5, by + brickH * 0.34, bx + brickW - 2 * s, by + brickH * 0.54);
+                        ctx.stroke();
+                        colIdx++;
                     }
                     rowIdx++;
                 }
+                ctx.restore();
 
-                ctx.fillStyle = isDay ? '#262930' : '#111317';
-                ctx.fillRect(houseX - 6 * s, houseY - 9 * s, houseW + 12 * s, 11 * s);
-                ctx.fillStyle = isDay ? 'rgba(226, 232, 240, 0.35)' : 'rgba(203, 213, 225, 0.22)';
-                for (let mx = houseX + 18 * s; mx < houseX + houseW - 14 * s; mx += 28 * s) {
+                // 사진(27720_2.jpg) 참고: 정면 기준 긴 수평 차콜 기와지붕 (완만한 좌고우저 경사 + 용마루 + 흰색 방패형 망와 + 꽃문양 수막새 띠)
+                const roofOverhang = 18 * s;
+                const roofEaveY = houseY + 2 * s;
+                const roofLeftH = 44 * s;
+                const roofRightH = 30 * s;
+                const roofLeftTopY = roofEaveY - roofLeftH;
+                const roofRightTopY = roofEaveY - roofRightH;
+                const leftCornerX = houseX - roofOverhang;
+                const rightCornerX = houseX + houseW + roofOverhang;
+                const leftRidgeX = houseX + houseW * 0.14;
+                const rightRidgeX = houseX + houseW * 0.88;
+
+                // 1) 처마 아래 벽돌 상단 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+                ctx.fillRect(houseX, houseY + 1 * s, houseW, 7 * s);
+
+                // 2) 기와지붕 기본 경사면 (정면 뷰: 왼쪽이 살짝 높고 오른쪽으로 완만하게 이어지는 사다리꼴)
+                const roofGrad = ctx.createLinearGradient(0, roofLeftTopY, 0, roofEaveY);
+                if (isDay) {
+                    roofGrad.addColorStop(0, '#363c46');
+                    roofGrad.addColorStop(0.55, '#252b33');
+                    roofGrad.addColorStop(1, '#191d23');
+                } else if (isSunset) {
+                    roofGrad.addColorStop(0, '#2e2b36');
+                    roofGrad.addColorStop(0.6, '#1f1d26');
+                    roofGrad.addColorStop(1, '#141219');
+                } else {
+                    roofGrad.addColorStop(0, '#1e232a');
+                    roofGrad.addColorStop(0.6, '#14181e');
+                    roofGrad.addColorStop(1, '#0c0f14');
+                }
+                ctx.fillStyle = roofGrad;
+                ctx.beginPath();
+                ctx.moveTo(leftCornerX, roofEaveY);
+                ctx.lineTo(leftCornerX + 22 * s, roofLeftTopY + 8 * s);
+                ctx.lineTo(leftRidgeX, roofLeftTopY);
+                ctx.lineTo(rightRidgeX, roofRightTopY);
+                ctx.lineTo(rightCornerX, roofEaveY);
+                ctx.closePath();
+                ctx.fill();
+
+                // 3) 기와골 (세로 원근 선) 및 가로 기와 단선 음영
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(leftCornerX, roofEaveY);
+                ctx.lineTo(leftCornerX + 22 * s, roofLeftTopY + 8 * s);
+                ctx.lineTo(leftRidgeX, roofLeftTopY);
+                ctx.lineTo(rightRidgeX, roofRightTopY);
+                ctx.lineTo(rightCornerX, roofEaveY);
+                ctx.closePath();
+                ctx.clip();
+
+                const tileCols = Math.max(26, Math.floor((rightCornerX - leftCornerX) / (15 * s)));
+                for (let i = 0; i <= tileCols; i++) {
+                    const t = i / tileCols;
+                    const botX = leftCornerX + (rightCornerX - leftCornerX) * t;
+                    const topX = leftRidgeX + (rightRidgeX - leftRidgeX) * t;
+                    const topY = roofLeftTopY + (roofRightTopY - roofLeftTopY) * t;
+
+                    // 기와골 밝은 능선
+                    ctx.strokeStyle = isDay ? 'rgba(148, 163, 184, 0.28)' : 'rgba(148, 163, 184, 0.14)';
+                    ctx.lineWidth = Math.max(1.1, 2.0 * s);
                     ctx.beginPath();
-                    ctx.arc(mx, houseY - 3.5 * s, 3.2 * s, 0, Math.PI * 2);
+                    ctx.moveTo(topX, topY);
+                    ctx.lineTo(botX, roofEaveY);
+                    ctx.stroke();
+
+                    // 기와골 어두운 홈
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.44)';
+                    ctx.lineWidth = Math.max(0.9, 1.4 * s);
+                    ctx.beginPath();
+                    ctx.moveTo(topX + 3.0 * s, topY);
+                    ctx.lineTo(botX + 3.8 * s, roofEaveY);
+                    ctx.stroke();
+                }
+
+                // 가로 기와 단선 음영 (왼→오 완만한 경사 유지)
+                const courseRows = 4;
+                for (let r = 1; r <= courseRows; r++) {
+                    const ratio = r / (courseRows + 1);
+                    const ly = roofLeftTopY + (roofEaveY - roofLeftTopY) * ratio;
+                    const ry = roofRightTopY + (roofEaveY - roofRightTopY) * ratio;
+                    ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.32)' : 'rgba(0, 0, 0, 0.46)';
+                    ctx.lineWidth = Math.max(0.8, 1.1 * s);
+                    ctx.beginPath();
+                    ctx.moveTo(leftCornerX, ly);
+                    ctx.lineTo(rightCornerX, ry);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = 'rgba(203, 213, 225, 0.08)';
+                    ctx.lineWidth = Math.max(0.6, 0.8 * s);
+                    ctx.beginPath();
+                    ctx.moveTo(leftCornerX, ly + 1.2 * s);
+                    ctx.lineTo(rightCornerX, ry + 1.2 * s);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                // 4) 상단 용마루 라인
+                ctx.strokeStyle = isDay ? '#1e293b' : '#0f1318';
+                ctx.lineWidth = 5.5 * s;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(leftRidgeX - 6 * s, roofLeftTopY);
+                ctx.lineTo(rightRidgeX + 4 * s, roofRightTopY);
+                ctx.stroke();
+
+                // 왼쪽 상단 흰색 방패형 망와 (내부 아치 및 꽃무늬 디테일)
+                const drawShieldMangwa = (mx, my, scaleFactor) => {
+                    const mw = 13 * s * scaleFactor;
+                    const mh = 15 * s * scaleFactor;
+                    ctx.save();
+                    ctx.translate(mx, my);
+
+                    // 어두운 외곽 그림자
+                    ctx.fillStyle = isDay ? '#1f2937' : '#0f172a';
+                    ctx.beginPath();
+                    ctx.moveTo(-mw * 0.52, mh * 0.35);
+                    ctx.lineTo(-mw * 0.46, -mh * 0.25);
+                    ctx.quadraticCurveTo(0, -mh * 0.72, mw * 0.46, -mh * 0.25);
+                    ctx.lineTo(mw * 0.52, mh * 0.35);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // 흰색/밝은 회색 방패 본체
+                    ctx.fillStyle = isDay ? '#e2e8f0' : '#cbd5e1';
+                    ctx.beginPath();
+                    ctx.moveTo(-mw * 0.4, mh * 0.26);
+                    ctx.lineTo(-mw * 0.35, -mh * 0.2);
+                    ctx.quadraticCurveTo(0, -mh * 0.56, mw * 0.35, -mh * 0.2);
+                    ctx.lineTo(mw * 0.4, mh * 0.26);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // 내부 아치 & 연꽃/꽃잎 무늬
+                    ctx.strokeStyle = isDay ? '#475569' : '#334155';
+                    ctx.lineWidth = Math.max(0.8, 1.0 * s * scaleFactor);
+                    ctx.beginPath();
+                    ctx.arc(0, mh * 0.08, mw * 0.22, Math.PI, 0, false);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, -mh * 0.14);
+                    ctx.lineTo(0, mh * 0.18);
+                    ctx.moveTo(-mw * 0.14, mh * 0.02);
+                    ctx.lineTo(0, mh * 0.14);
+                    ctx.lineTo(mw * 0.14, mh * 0.02);
+                    ctx.stroke();
+
+                    ctx.restore();
+                };
+
+                drawShieldMangwa(leftRidgeX, roofLeftTopY - 2 * s, 1.05);
+                drawShieldMangwa(rightRidgeX - 24 * s, roofRightTopY + 1 * s, 0.72);
+
+                // 5) 처마 아래 어두운 수막새 띠 및 원형 꽃문양 수막새
+                const eaveBandH = 8.5 * s;
+                ctx.fillStyle = isDay ? '#1b2026' : '#0e1116';
+                ctx.fillRect(leftCornerX, roofEaveY - 2 * s, rightCornerX - leftCornerX, eaveBandH);
+
+                const sukmaksaeSpacing = 18 * s;
+                for (let mx = leftCornerX + 12 * s; mx < rightCornerX - 10 * s; mx += sukmaksaeSpacing) {
+                    const cy = roofEaveY + eaveBandH * 0.5 - 2 * s;
+                    const rOuter = 3.6 * s;
+
+                    // 어두운 테두리 림
+                    ctx.fillStyle = '#090b0f';
+                    ctx.beginPath();
+                    ctx.arc(mx, cy, rOuter, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 은회색/백색 꽃잎 무늬
+                    ctx.fillStyle = isDay ? 'rgba(226, 232, 240, 0.68)' : 'rgba(203, 213, 225, 0.44)';
+                    ctx.beginPath();
+                    ctx.arc(mx, cy, rOuter * 0.66, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = isDay ? '#1b2026' : '#0e1116';
+                    ctx.beginPath();
+                    ctx.arc(mx, cy, rOuter * 0.24, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 중앙 꽃술 4방향 점선
+                    ctx.strokeStyle = isDay ? '#334155' : '#1e293b';
+                    ctx.lineWidth = Math.max(0.5, 0.6 * s);
+                    for (let p = 0; p < 4; p++) {
+                        const ang = (p * Math.PI) / 2;
+                        ctx.beginPath();
+                        ctx.moveTo(mx + Math.cos(ang) * rOuter * 0.25, cy + Math.sin(ang) * rOuter * 0.25);
+                        ctx.lineTo(mx + Math.cos(ang) * rOuter * 0.65, cy + Math.sin(ang) * rOuter * 0.65);
+                        ctx.stroke();
+                    }
+                }
+
+                // 6) 눈 오는 날: 두툼하고 부드럽게 쌓인 눈 (수막새 띠는 아래에 선명하게 유지)
+                if (this.weather === 'snow') {
+                    const snowGrad = ctx.createLinearGradient(0, roofLeftTopY - 4 * s, 0, roofEaveY - 2 * s);
+                    if (isDay) {
+                        snowGrad.addColorStop(0, '#ffffff');
+                        snowGrad.addColorStop(0.65, '#f1f5f9');
+                        snowGrad.addColorStop(1, '#dce7f3');
+                    } else {
+                        snowGrad.addColorStop(0, '#e8f1fb');
+                        snowGrad.addColorStop(0.65, '#cbd9ea');
+                        snowGrad.addColorStop(1, '#aebed1');
+                    }
+                    ctx.fillStyle = snowGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(leftCornerX - 2 * s, roofEaveY - 2.5 * s);
+                    ctx.lineTo(leftCornerX + 18 * s, roofLeftTopY + 5 * s);
+                    ctx.quadraticCurveTo(leftRidgeX, roofLeftTopY - 6 * s, leftRidgeX + 20 * s, roofLeftTopY - 3.5 * s);
+                    ctx.lineTo(rightRidgeX + 6 * s, roofRightTopY - 4 * s);
+                    ctx.lineTo(rightCornerX + 2 * s, roofEaveY - 2.5 * s);
+                    ctx.quadraticCurveTo(rightCornerX - 24 * s, roofEaveY - 0.8 * s, leftCornerX + 24 * s, roofEaveY - 0.8 * s);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // 용마루 위 눈 능선 하이라이트
+                    ctx.strokeStyle = isDay ? 'rgba(255, 255, 255, 0.95)' : 'rgba(241, 245, 249, 0.82)';
+                    ctx.lineWidth = 4.2 * s;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(leftRidgeX - 10 * s, roofLeftTopY - 3 * s);
+                    ctx.lineTo(rightRidgeX + 4 * s, roofRightTopY - 3 * s);
+                    ctx.stroke();
+
+                    // 왼쪽 방패형 망와 위 소복이 얹힌 눈 모자
+                    ctx.fillStyle = isDay ? '#ffffff' : '#e2ecf6';
+                    ctx.beginPath();
+                    ctx.ellipse(leftRidgeX, roofLeftTopY - 12 * s, 8.5 * s, 4.2 * s, -0.1, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 눈이 덮인 뒤에도 망와 본체가 보이도록 한 번 더 앞쪽 아치 유지
+                    drawShieldMangwa(leftRidgeX, roofLeftTopY - 1.5 * s, 1.0);
+                    ctx.fillStyle = isDay ? '#ffffff' : '#e2ecf6';
+                    ctx.beginPath();
+                    ctx.arc(leftRidgeX, roofLeftTopY - 8.5 * s, 5.5 * s, Math.PI, 0, false);
                     ctx.fill();
                 }
 
@@ -3384,14 +3609,14 @@
                     ctx.stroke();
                 }
 
-                // 어두운 아치형 출입구
-                const doorW = 30 * s;
-                const doorH = 34 * s;
+                // 어두운 아치형 출입구 (문패 제거 및 출입구 확장)
+                const doorW = 38 * s;
+                const doorH = 42 * s;
                 ctx.fillStyle = '#1f1612';
                 ctx.beginPath();
                 ctx.moveTo(gx - doorW * 0.5, baseY);
-                ctx.lineTo(gx - doorW * 0.5, baseY - doorH * 0.58);
-                ctx.arc(gx, baseY - doorH * 0.58, doorW * 0.5, Math.PI, 0, false);
+                ctx.lineTo(gx - doorW * 0.5, baseY - doorH * 0.56);
+                ctx.arc(gx, baseY - doorH * 0.56, doorW * 0.5, Math.PI, 0, false);
                 ctx.lineTo(gx + doorW * 0.5, baseY);
                 ctx.closePath();
                 ctx.fill();
@@ -3459,24 +3684,6 @@
                     ctx.lineTo(gx + hw * 0.58, baseY - hh + 5 * s);
                     ctx.stroke();
                 }
-
-                // '광복이' 나무 문패
-                const plateW = 36 * s;
-                const plateH = 11.5 * s;
-                const plateY = baseY - hh + 2 * s;
-                ctx.fillStyle = isDay ? '#fef3c7' : '#e7d5b2';
-                ctx.strokeStyle = '#5c3a21';
-                ctx.lineWidth = 1.2 * s;
-                ctx.beginPath();
-                ctx.roundRect(gx - plateW * 0.5, plateY - plateH * 0.5, plateW, plateH, 3 * s);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = '#451a03';
-                ctx.font = `700 ${Math.round(7.8 * s)}px "Noto Sans KR", sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('광복이', gx, plateY + 0.4 * s);
 
                 ctx.restore();
             }
@@ -3885,31 +4092,97 @@
 
             _drawConcreteYard(ctx, w, h) {
                 const floorY = h * 0.54;
+                const s = this.scale;
                 const isDay = this.timeOfDay === 'day';
                 const isSunset = this.timeOfDay === 'sunset';
                 const isWet = this.weather === 'rain';
 
+                // 1) 캠핑장 기본 잔디 & 흙바닥 그라데이션
                 const floorGrad = ctx.createLinearGradient(0, floorY, 0, h);
                 if (isDay) {
-                    floorGrad.addColorStop(0, isWet ? '#7d8285' : '#b8b1a4');
-                    floorGrad.addColorStop(0.5, isWet ? '#6b7073' : '#a9a192');
-                    floorGrad.addColorStop(1, isWet ? '#5c6164' : '#999081');
+                    floorGrad.addColorStop(0, isWet ? '#4a5c3d' : '#657a4c');
+                    floorGrad.addColorStop(0.35, isWet ? '#524938' : '#7a684e');
+                    floorGrad.addColorStop(1, isWet ? '#3d3528' : '#5e4e39');
                 } else if (isSunset) {
-                    floorGrad.addColorStop(0, isWet ? '#4c3438' : '#6e473c');
-                    floorGrad.addColorStop(0.5, isWet ? '#3d2a2e' : '#573932');
-                    floorGrad.addColorStop(1, isWet ? '#2f2124' : '#3e2926');
+                    floorGrad.addColorStop(0, isWet ? '#353429' : '#4a4330');
+                    floorGrad.addColorStop(0.4, isWet ? '#3b2e26' : '#543d2d');
+                    floorGrad.addColorStop(1, isWet ? '#291f1a' : '#3a291f');
                 } else {
-                    floorGrad.addColorStop(0, '#191a18');
-                    floorGrad.addColorStop(0.45, '#25231f');
-                    floorGrad.addColorStop(1, '#1d1b18');
+                    floorGrad.addColorStop(0, '#141a13');
+                    floorGrad.addColorStop(0.38, '#1e1a14');
+                    floorGrad.addColorStop(1, '#16130f');
                 }
 
                 ctx.fillStyle = floorGrad;
                 ctx.fillRect(0, floorY, w, h - floorY);
 
+                // 2) 건물/벽 앞쪽 좁은 캠핑 잔디 띠 & 풀잎 포인트
+                const grassBandH = Math.max(24, (h - floorY) * 0.22);
+                const grassGrad = ctx.createLinearGradient(0, floorY, 0, floorY + grassBandH);
+                if (isDay) {
+                    grassGrad.addColorStop(0, isWet ? '#3d5232' : '#55733e');
+                    grassGrad.addColorStop(1, 'rgba(85, 115, 62, 0)');
+                } else if (isSunset) {
+                    grassGrad.addColorStop(0, isWet ? '#2c3322' : '#3f4528');
+                    grassGrad.addColorStop(1, 'rgba(63, 69, 40, 0)');
+                } else {
+                    grassGrad.addColorStop(0, '#111b12');
+                    grassGrad.addColorStop(1, 'rgba(17, 27, 18, 0)');
+                }
+                ctx.fillStyle = grassGrad;
+                ctx.fillRect(0, floorY, w, grassBandH);
+
+                // 3) 파쇄석 및 화로 경계돌 제거 (잔디 마당 유지)
+                const fx = this.chimineaX;
+                const fy = this.chimineaBaseY + 14 * s;
+                ctx.save();
+
+                // 4) 현관문 쪽에서 화로까지 이어지는 징검돌 오솔길
+                const steppingStones = [
+                    { x: w * 0.29, y: floorY + 28 * s, rx: 16, ry: 7 },
+                    { x: w * 0.34, y: floorY + 52 * s, rx: 18, ry: 8 },
+                    { x: w * 0.39, y: floorY + 78 * s, rx: 17, ry: 7.5 }
+                ];
+                for (const st of steppingStones) {
+                    if (st.y < floorY + 8 * s || st.y > h - 20 * s) continue;
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+                    ctx.beginPath();
+                    ctx.ellipse(st.x, st.y + 2.5 * s, st.rx * s, st.ry * s, -0.08, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = isDay ? '#a8a29e' : (isSunset ? '#786256' : '#3a3530');
+                    ctx.beginPath();
+                    ctx.ellipse(st.x, st.y, st.rx * s, st.ry * s, -0.08, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 6) 마당 가장자리의 작은 캠핑 풀포기들
+                const tuftSpots = [
+                    { x: w * 0.12, y: floorY + 34 * s },
+                    { x: w * 0.20, y: floorY + 72 * s },
+                    { x: w * 0.15, y: h * 0.84 },
+                    { x: w * 0.84, y: floorY + 46 * s },
+                    { x: w * 0.89, y: h * 0.78 },
+                    { x: w * 0.77, y: h * 0.90 }
+                ];
+                ctx.strokeStyle = isDay ? '#4d7c0f' : (isSunset ? '#5c6b2d' : '#1f331c');
+                ctx.lineWidth = Math.max(1.4, 2 * s);
+                ctx.lineCap = 'round';
+                for (const tf of tuftSpots) {
+                    ctx.beginPath();
+                    ctx.moveTo(tf.x, tf.y);
+                    ctx.quadraticCurveTo(tf.x - 5 * s, tf.y - 8 * s, tf.x - 8 * s, tf.y - 11 * s);
+                    ctx.moveTo(tf.x, tf.y);
+                    ctx.quadraticCurveTo(tf.x, tf.y - 10 * s, tf.x + 1 * s, tf.y - 14 * s);
+                    ctx.moveTo(tf.x, tf.y);
+                    ctx.quadraticCurveTo(tf.x + 5 * s, tf.y - 8 * s, tf.x + 9 * s, tf.y - 10 * s);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
                 if (isSunset) {
                     const sunsetWash = ctx.createLinearGradient(0, floorY, w * 0.75, h);
-                    sunsetWash.addColorStop(0, 'rgba(251, 146, 60, 0.24)');
+                    sunsetWash.addColorStop(0, 'rgba(251, 146, 60, 0.22)');
                     sunsetWash.addColorStop(0.55, 'rgba(244, 114, 182, 0.08)');
                     sunsetWash.addColorStop(1, 'rgba(251, 146, 60, 0)');
                     ctx.fillStyle = sunsetWash;
@@ -3923,46 +4196,20 @@
                     ctx.fillRect(0, floorY, w, h - floorY);
                 }
 
-                ctx.strokeStyle = isDay ? 'rgba(70, 62, 50, 0.24)' : 'rgba(10, 10, 10, 0.32)';
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(w * 0.12, floorY + (h - floorY) * 0.35);
-                ctx.lineTo(w * 0.88, floorY + (h - floorY) * 0.25);
-                ctx.moveTo(w * 0.36, floorY);
-                ctx.lineTo(w * 0.16, h);
-                ctx.stroke();
-
                 const flicker = 0.88 + 0.12 * Math.sin(this.time * 9) + 0.06 * Math.cos(this.time * 15);
                 const dayFactor = isDay ? 0.55 : (isSunset ? 0.82 : 1.0);
                 const intensity = this.fireIntensity * flicker * dayFactor;
 
-                const bowlX = w * 0.09;
-                const bowlY = h * 0.65;
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-                ctx.beginPath();
-                ctx.ellipse(bowlX, bowlY + 4, 15, 5, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = '#cbd5e1';
-                ctx.beginPath();
-                ctx.moveTo(bowlX - 10, bowlY - 5);
-                ctx.lineTo(bowlX + 10, bowlY - 5);
-                ctx.lineTo(bowlX + 14, bowlY + 4);
-                ctx.lineTo(bowlX - 14, bowlY + 4);
-                ctx.closePath();
-                ctx.fill();
-
-                const fx = this.chimineaX;
-                const fy = this.chimineaBaseY + 14 * this.scale;
                 const palette = this._getActiveFlamePalette();
                 const [giR, giG, giB] = palette.groundInner;
                 const [goR, goG, goB] = palette.groundOuter;
-                const mainGlow = ctx.createRadialGradient(fx, fy, 10, fx, fy + 28 * this.scale, 275 * this.scale * Math.max(0.68, intensity));
+                const mainGlow = ctx.createRadialGradient(fx, fy, 10, fx, fy + 28 * s, 275 * s * Math.max(0.68, intensity));
                 mainGlow.addColorStop(0, `rgba(${giR}, ${giG}, ${giB}, ${0.46 * intensity})`);
                 mainGlow.addColorStop(0.42, `rgba(${goR}, ${goG}, ${goB}, ${0.2 * intensity})`);
                 mainGlow.addColorStop(1, `rgba(${goR}, ${goG}, ${goB}, 0)`);
                 ctx.fillStyle = mainGlow;
                 ctx.beginPath();
-                ctx.ellipse(fx, fy + 30 * this.scale, 285 * this.scale, 110 * this.scale, 0, 0, Math.PI * 2);
+                ctx.ellipse(fx, fy + 30 * s, 285 * s, 110 * s, 0, 0, Math.PI * 2);
                 ctx.fill();
             }
 
@@ -5653,8 +5900,12 @@
             });
 
             function animate() {
-                renderer.update();
-                renderer.draw();
+                try {
+                    renderer.update();
+                    renderer.draw();
+                } catch (err) {
+                    console.error('Render loop error:', err);
+                }
                 requestAnimationFrame(animate);
             }
             animate();
