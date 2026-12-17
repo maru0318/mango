@@ -3161,24 +3161,23 @@
                 }
                 ctx.restore();
 
-                // 사진(27720_2.jpg) 참고: 정면 기준 긴 수평 차콜 기와지붕 (완만한 좌고우저 경사 + 용마루 + 흰색 방패형 망와 + 꽃문양 수막새 띠)
+                // 대칭형 우진각 기와지붕 (좌우 높이 및 경사 대칭, 수평 용마루, 기와골, 수막새 띠)
                 const roofOverhang = 18 * s;
                 const roofEaveY = houseY + 2 * s;
-                const roofLeftH = 44 * s;
-                const roofRightH = 30 * s;
-                const roofLeftTopY = roofEaveY - roofLeftH;
-                const roofRightTopY = roofEaveY - roofRightH;
+                const roofH = 42 * s;
+                const roofTopY = roofEaveY - roofH;
                 const leftCornerX = houseX - roofOverhang;
                 const rightCornerX = houseX + houseW + roofOverhang;
-                const leftRidgeX = houseX + houseW * 0.14;
-                const rightRidgeX = houseX + houseW * 0.88;
+                const ridgeInset = Math.min(houseW * 0.14, 96 * s);
+                const leftRidgeX = houseX + ridgeInset;
+                const rightRidgeX = houseX + houseW - ridgeInset;
 
                 // 1) 처마 아래 벽돌 상단 그림자
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
                 ctx.fillRect(houseX, houseY + 1 * s, houseW, 7 * s);
 
-                // 2) 기와지붕 기본 경사면 (정면 뷰: 왼쪽이 살짝 높고 오른쪽으로 완만하게 이어지는 사다리꼴)
-                const roofGrad = ctx.createLinearGradient(0, roofLeftTopY, 0, roofEaveY);
+                // 2) 기와지붕 기본 경사면 (좌우 완전 대칭 사다리꼴)
+                const roofGrad = ctx.createLinearGradient(0, roofTopY, 0, roofEaveY);
                 if (isDay) {
                     roofGrad.addColorStop(0, '#363c46');
                     roofGrad.addColorStop(0.55, '#252b33');
@@ -3195,9 +3194,8 @@
                 ctx.fillStyle = roofGrad;
                 ctx.beginPath();
                 ctx.moveTo(leftCornerX, roofEaveY);
-                ctx.lineTo(leftCornerX + 22 * s, roofLeftTopY + 8 * s);
-                ctx.lineTo(leftRidgeX, roofLeftTopY);
-                ctx.lineTo(rightRidgeX, roofRightTopY);
+                ctx.lineTo(leftRidgeX, roofTopY);
+                ctx.lineTo(rightRidgeX, roofTopY);
                 ctx.lineTo(rightCornerX, roofEaveY);
                 ctx.closePath();
                 ctx.fill();
@@ -3206,9 +3204,8 @@
                 ctx.save();
                 ctx.beginPath();
                 ctx.moveTo(leftCornerX, roofEaveY);
-                ctx.lineTo(leftCornerX + 22 * s, roofLeftTopY + 8 * s);
-                ctx.lineTo(leftRidgeX, roofLeftTopY);
-                ctx.lineTo(rightRidgeX, roofRightTopY);
+                ctx.lineTo(leftRidgeX, roofTopY);
+                ctx.lineTo(rightRidgeX, roofTopY);
                 ctx.lineTo(rightCornerX, roofEaveY);
                 ctx.closePath();
                 ctx.clip();
@@ -3218,13 +3215,12 @@
                     const t = i / tileCols;
                     const botX = leftCornerX + (rightCornerX - leftCornerX) * t;
                     const topX = leftRidgeX + (rightRidgeX - leftRidgeX) * t;
-                    const topY = roofLeftTopY + (roofRightTopY - roofLeftTopY) * t;
 
                     // 기와골 밝은 능선
                     ctx.strokeStyle = isDay ? 'rgba(148, 163, 184, 0.28)' : 'rgba(148, 163, 184, 0.14)';
                     ctx.lineWidth = Math.max(1.1, 2.0 * s);
                     ctx.beginPath();
-                    ctx.moveTo(topX, topY);
+                    ctx.moveTo(topX, roofTopY);
                     ctx.lineTo(botX, roofEaveY);
                     ctx.stroke();
 
@@ -3232,89 +3228,106 @@
                     ctx.strokeStyle = 'rgba(0, 0, 0, 0.44)';
                     ctx.lineWidth = Math.max(0.9, 1.4 * s);
                     ctx.beginPath();
-                    ctx.moveTo(topX + 3.0 * s, topY);
+                    ctx.moveTo(topX + 3.0 * s, roofTopY);
                     ctx.lineTo(botX + 3.8 * s, roofEaveY);
                     ctx.stroke();
                 }
 
-                // 가로 기와 단선 음영 (왼→오 완만한 경사 유지)
+                // 가로 기와 단선 음영 (수평 대칭)
                 const courseRows = 4;
                 for (let r = 1; r <= courseRows; r++) {
                     const ratio = r / (courseRows + 1);
-                    const ly = roofLeftTopY + (roofEaveY - roofLeftTopY) * ratio;
-                    const ry = roofRightTopY + (roofEaveY - roofRightTopY) * ratio;
+                    const cy = roofTopY + (roofEaveY - roofTopY) * ratio;
                     ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.32)' : 'rgba(0, 0, 0, 0.46)';
                     ctx.lineWidth = Math.max(0.8, 1.1 * s);
                     ctx.beginPath();
-                    ctx.moveTo(leftCornerX, ly);
-                    ctx.lineTo(rightCornerX, ry);
+                    ctx.moveTo(leftCornerX, cy);
+                    ctx.lineTo(rightCornerX, cy);
                     ctx.stroke();
 
                     ctx.strokeStyle = 'rgba(203, 213, 225, 0.08)';
                     ctx.lineWidth = Math.max(0.6, 0.8 * s);
                     ctx.beginPath();
-                    ctx.moveTo(leftCornerX, ly + 1.2 * s);
-                    ctx.lineTo(rightCornerX, ry + 1.2 * s);
+                    ctx.moveTo(leftCornerX, cy + 1.2 * s);
+                    ctx.lineTo(rightCornerX, cy + 1.2 * s);
                     ctx.stroke();
                 }
                 ctx.restore();
 
-                // 4) 상단 용마루 라인
+                // 4) 상단 수평 용마루 및 좌우 대칭 내림마루 라인
                 ctx.strokeStyle = isDay ? '#1e293b' : '#0f1318';
-                ctx.lineWidth = 5.5 * s;
+                ctx.lineWidth = 6.2 * s;
                 ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
                 ctx.beginPath();
-                ctx.moveTo(leftRidgeX - 6 * s, roofLeftTopY);
-                ctx.lineTo(rightRidgeX + 4 * s, roofRightTopY);
+                ctx.moveTo(leftRidgeX, roofTopY);
+                ctx.lineTo(rightRidgeX, roofTopY);
                 ctx.stroke();
 
-                // 왼쪽 상단 흰색 방패형 망와 (내부 아치 및 꽃무늬 디테일)
-                const drawShieldMangwa = (mx, my, scaleFactor) => {
-                    const mw = 13 * s * scaleFactor;
-                    const mh = 15 * s * scaleFactor;
+                // 용마루 상단 입체 하이라이트 릿지 캡
+                ctx.strokeStyle = isDay ? '#475569' : '#2a313c';
+                ctx.lineWidth = 2.0 * s;
+                ctx.beginPath();
+                ctx.moveTo(leftRidgeX, roofTopY - 2.2 * s);
+                ctx.lineTo(rightRidgeX, roofTopY - 2.2 * s);
+                ctx.stroke();
+
+                ctx.strokeStyle = isDay ? '#2c3440' : '#181d24';
+                ctx.lineWidth = 3.2 * s;
+                ctx.beginPath();
+                ctx.moveTo(leftCornerX, roofEaveY);
+                ctx.lineTo(leftRidgeX, roofTopY);
+                ctx.moveTo(rightCornerX, roofEaveY);
+                ctx.lineTo(rightRidgeX, roofTopY);
+                ctx.stroke();
+
+                // 4-1) 용마루 좌우 끝 흰색 방패형 망와(용마루 끝장식) 대칭 렌더링
+                const drawRidgeOrnament = (ox, oy) => {
                     ctx.save();
-                    ctx.translate(mx, my);
+                    ctx.translate(ox, oy);
+                    const ow = 13 * s;
+                    const oh = 13.5 * s;
 
-                    // 어두운 외곽 그림자
-                    ctx.fillStyle = isDay ? '#1f2937' : '#0f172a';
+                    // 외곽 어두운 테두리 방패/아치형
+                    ctx.fillStyle = isDay ? '#1e293b' : '#0b0e12';
                     ctx.beginPath();
-                    ctx.moveTo(-mw * 0.52, mh * 0.35);
-                    ctx.lineTo(-mw * 0.46, -mh * 0.25);
-                    ctx.quadraticCurveTo(0, -mh * 0.72, mw * 0.46, -mh * 0.25);
-                    ctx.lineTo(mw * 0.52, mh * 0.35);
+                    ctx.moveTo(-ow * 0.56, 2.2 * s);
+                    ctx.lineTo(-ow * 0.56, -oh * 0.48);
+                    ctx.quadraticCurveTo(0, -oh * 1.12, ow * 0.56, -oh * 0.48);
+                    ctx.lineTo(ow * 0.56, 2.2 * s);
                     ctx.closePath();
                     ctx.fill();
 
-                    // 흰색/밝은 회색 방패 본체
-                    ctx.fillStyle = isDay ? '#e2e8f0' : '#cbd5e1';
+                    // 내부 밝은 흰색/연회색 채움
+                    ctx.fillStyle = isDay ? '#f1f5f9' : '#dce4ee';
                     ctx.beginPath();
-                    ctx.moveTo(-mw * 0.4, mh * 0.26);
-                    ctx.lineTo(-mw * 0.35, -mh * 0.2);
-                    ctx.quadraticCurveTo(0, -mh * 0.56, mw * 0.35, -mh * 0.2);
-                    ctx.lineTo(mw * 0.4, mh * 0.26);
+                    ctx.moveTo(-ow * 0.42, 1.0 * s);
+                    ctx.lineTo(-ow * 0.42, -oh * 0.42);
+                    ctx.quadraticCurveTo(0, -oh * 0.94, ow * 0.42, -oh * 0.42);
+                    ctx.lineTo(ow * 0.42, 1.0 * s);
                     ctx.closePath();
                     ctx.fill();
 
-                    // 내부 아치 & 연꽃/꽃잎 무늬
-                    ctx.strokeStyle = isDay ? '#475569' : '#334155';
-                    ctx.lineWidth = Math.max(0.8, 1.0 * s * scaleFactor);
+                    // 내부 아치형 및 꽃무늬 포인트
+                    ctx.strokeStyle = isDay ? '#334155' : '#1e293b';
+                    ctx.lineWidth = Math.max(0.9, 1.15 * s);
                     ctx.beginPath();
-                    ctx.arc(0, mh * 0.08, mw * 0.22, Math.PI, 0, false);
+                    ctx.moveTo(-ow * 0.24, 0.2 * s);
+                    ctx.lineTo(-ow * 0.24, -oh * 0.3);
+                    ctx.quadraticCurveTo(0, -oh * 0.62, ow * 0.24, -oh * 0.3);
+                    ctx.lineTo(ow * 0.24, 0.2 * s);
                     ctx.stroke();
 
                     ctx.beginPath();
-                    ctx.moveTo(0, -mh * 0.14);
-                    ctx.lineTo(0, mh * 0.18);
-                    ctx.moveTo(-mw * 0.14, mh * 0.02);
-                    ctx.lineTo(0, mh * 0.14);
-                    ctx.lineTo(mw * 0.14, mh * 0.02);
+                    ctx.moveTo(0, -oh * 0.5);
+                    ctx.lineTo(0, -0.2 * s);
                     ctx.stroke();
 
                     ctx.restore();
                 };
 
-                drawShieldMangwa(leftRidgeX, roofLeftTopY - 2 * s, 1.05);
-                drawShieldMangwa(rightRidgeX - 24 * s, roofRightTopY + 1 * s, 0.72);
+                drawRidgeOrnament(leftRidgeX, roofTopY - 1.5 * s);
+                drawRidgeOrnament(rightRidgeX, roofTopY - 1.5 * s);
 
                 // 5) 처마 아래 어두운 수막새 띠 및 원형 꽃문양 수막새
                 const eaveBandH = 8.5 * s;
@@ -3355,9 +3368,9 @@
                     }
                 }
 
-                // 6) 눈 오는 날: 두툼하고 부드럽게 쌓인 눈 (수막새 띠는 아래에 선명하게 유지)
+                // 6) 눈 오는 날: 대칭형 기와지붕·용마루·처마 위에 두툼하고 부드럽게 쌓인 눈
                 if (this.weather === 'snow') {
-                    const snowGrad = ctx.createLinearGradient(0, roofLeftTopY - 4 * s, 0, roofEaveY - 2 * s);
+                    const snowGrad = ctx.createLinearGradient(0, roofTopY - 4 * s, 0, roofEaveY - 2 * s);
                     if (isDay) {
                         snowGrad.addColorStop(0, '#ffffff');
                         snowGrad.addColorStop(0.65, '#f1f5f9');
@@ -3370,9 +3383,8 @@
                     ctx.fillStyle = snowGrad;
                     ctx.beginPath();
                     ctx.moveTo(leftCornerX - 2 * s, roofEaveY - 2.5 * s);
-                    ctx.lineTo(leftCornerX + 18 * s, roofLeftTopY + 5 * s);
-                    ctx.quadraticCurveTo(leftRidgeX, roofLeftTopY - 6 * s, leftRidgeX + 20 * s, roofLeftTopY - 3.5 * s);
-                    ctx.lineTo(rightRidgeX + 6 * s, roofRightTopY - 4 * s);
+                    ctx.lineTo(leftRidgeX, roofTopY - 3 * s);
+                    ctx.lineTo(rightRidgeX, roofTopY - 3 * s);
                     ctx.lineTo(rightCornerX + 2 * s, roofEaveY - 2.5 * s);
                     ctx.quadraticCurveTo(rightCornerX - 24 * s, roofEaveY - 0.8 * s, leftCornerX + 24 * s, roofEaveY - 0.8 * s);
                     ctx.closePath();
@@ -3383,22 +3395,19 @@
                     ctx.lineWidth = 4.2 * s;
                     ctx.lineCap = 'round';
                     ctx.beginPath();
-                    ctx.moveTo(leftRidgeX - 10 * s, roofLeftTopY - 3 * s);
-                    ctx.lineTo(rightRidgeX + 4 * s, roofRightTopY - 3 * s);
+                    ctx.moveTo(leftRidgeX, roofTopY - 3 * s);
+                    ctx.lineTo(rightRidgeX, roofTopY - 3 * s);
                     ctx.stroke();
 
-                    // 왼쪽 방패형 망와 위 소복이 얹힌 눈 모자
-                    ctx.fillStyle = isDay ? '#ffffff' : '#e2ecf6';
-                    ctx.beginPath();
-                    ctx.ellipse(leftRidgeX, roofLeftTopY - 12 * s, 8.5 * s, 4.2 * s, -0.1, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // 눈이 덮인 뒤에도 망와 본체가 보이도록 한 번 더 앞쪽 아치 유지
-                    drawShieldMangwa(leftRidgeX, roofLeftTopY - 1.5 * s, 1.0);
-                    ctx.fillStyle = isDay ? '#ffffff' : '#e2ecf6';
-                    ctx.beginPath();
-                    ctx.arc(leftRidgeX, roofLeftTopY - 8.5 * s, 5.5 * s, Math.PI, 0, false);
-                    ctx.fill();
+                    // 좌우 망와(용마루 끝장식) 위에도 소복이 쌓인 눈
+                    const drawOrnamentSnow = (ox, oy) => {
+                        ctx.fillStyle = isDay ? '#ffffff' : '#e8f1fb';
+                        ctx.beginPath();
+                        ctx.ellipse(ox, oy - 11.5 * s, 6.2 * s, 2.8 * s, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    };
+                    drawOrnamentSnow(leftRidgeX, roofTopY - 1.5 * s);
+                    drawOrnamentSnow(rightRidgeX, roofTopY - 1.5 * s);
                 }
 
                 const doorX = houseX + w * 0.05;
