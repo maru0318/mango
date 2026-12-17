@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -228,9 +229,9 @@
     </header>
 
     <!-- 상단 안내 문구 토스트 -->
-    <div id="zenToast" class="ui-layer fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 w-[92%] max-w-xl text-center pointer-events-none">
+    <!-- 상단 안내 문구 토스트 (이벤트 발생 시에만 일시 표시) -->
+    <div id="zenToast" class="ui-layer fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 w-[92%] max-w-xl text-center pointer-events-none opacity-0 -translate-y-2 transition-all duration-300 ease-out">
         <p id="zenQuoteText" class="inline-block hanji-panel px-4 py-2 rounded-full text-xs sm:text-sm text-amber-100/90 font-serif-kr transition-opacity duration-300">
-            마당 바닥을 클릭해 방울이를 부르거나 화로를 터치해 불꽃을 피워보세요
         </p>
     </div>
 
@@ -5923,29 +5924,29 @@
                 renderer.resize();
             });
 
-            const zenQuotes = [
-                '마당 바닥을 클릭해 방울이를 부르거나 화로를 터치해 불꽃을 피워보세요',
-                '밤하늘을 클릭하거나 소원 빌기 버튼을 눌러 별똥별에 소원을 빌어보세요',
-                '공 던지기 버튼을 누르면 방울이와 광복이가 테니스공을 물러 달려갑니다',
-                '장작 넣기 버튼을 누르면 새 장작이 포물선을 그리며 화구로 들어갑니다',
-                '상단에서 낮·노을·밤 시간대와 맑음·눈·비 날씨를 바꿔보세요'
-            ];
-            let quoteIndex = 0;
+            // 상단 안내 문구 토스트 (이벤트 발생 시에만 일시 표시, 이전 타이머 정리로 깜빡임 방지)
+            const zenToastEl = document.getElementById('zenToast');
             const zenQuoteEl = document.getElementById('zenQuoteText');
+            let toastHideTimer = null;
 
-            function showZenMessage(msg) {
-                if (!zenQuoteEl) return;
-                zenQuoteEl.style.opacity = '0';
-                setTimeout(() => {
-                    zenQuoteEl.textContent = msg;
-                    zenQuoteEl.style.opacity = '1';
-                }, 250);
+            function showZenMessage(msg, durationMs = 3400) {
+                if (!zenToastEl || !zenQuoteEl || !msg) return;
+                if (toastHideTimer) {
+                    clearTimeout(toastHideTimer);
+                    toastHideTimer = null;
+                }
+
+                zenQuoteEl.textContent = msg;
+                zenQuoteEl.style.opacity = '1';
+                zenToastEl.classList.remove('opacity-0', '-translate-y-2');
+                zenToastEl.classList.add('opacity-100', 'translate-y-0');
+
+                toastHideTimer = setTimeout(() => {
+                    zenToastEl.classList.remove('opacity-100', 'translate-y-0');
+                    zenToastEl.classList.add('opacity-0', '-translate-y-2');
+                    toastHideTimer = null;
+                }, durationMs);
             }
-
-            setInterval(() => {
-                quoteIndex = (quoteIndex + 1) % zenQuotes.length;
-                showZenMessage(zenQuotes[quoteIndex]);
-            }, 14000);
 
             const masterAudioBtn = document.getElementById('masterAudioBtn');
             const iconMuted = document.getElementById('iconMuted');
