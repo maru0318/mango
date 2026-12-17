@@ -170,8 +170,6 @@
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
             <div class="hanji-panel px-3 py-2 rounded-2xl flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse-slow"></span>
-                <span class="font-serif-kr text-xs sm:text-sm font-bold tracking-wider text-amber-100">불멍</span>
-                <span class="text-white/20">|</span>
                 <select id="timeOfDaySelector" aria-label="시간대 선택" class="bg-transparent text-xs sm:text-sm text-amber-200 focus:outline-none cursor-pointer pr-0.5 font-serif-kr">
                     <option value="day" class="bg-stone-900 text-stone-100">낮</option>
                     <option value="sunset" class="bg-stone-900 text-stone-100">노을</option>
@@ -1036,6 +1034,8 @@
                     barkCallback: null,
                     isWalkingTour: false,
                     tourIndex: 0,
+                    inHouse: false,
+                    goingToHouse: false,
                     snowPlayTimer: 0.9,
                     snowPlayPause: 0,
                     snowPuffTimer: 0
@@ -1229,32 +1229,35 @@
                 }
             }
 
-            _spawnSnowPuff(x, y) {
-                const s = this.scale;
-                for (let i = 0; i < 4; i++) {
-                    if (this.snowPuffs.length > 75) {
-                        this.snowPuffs.shift();
-                    }
-                    this.snowPuffs.push({
-                        x: x + (Math.random() - 0.5) * 16 * s,
-                        y: y + (Math.random() - 0.5) * 5 * s,
-                        vx: (Math.random() - 0.5) * 32 * s,
-                        vy: -(16 + Math.random() * 22) * s,
-                        r: (1.6 + Math.random() * 2.0) * s,
-                        alpha: 0.85
-                    });
-                }
+            toggleLights() {
+                this.lightsOn = !this.lightsOn;
+                return this.lightsOn;
             }
 
-            _clampToYardFloor(x, y) {
-                const minX = this.width * 0.11;
-                const maxX = this.width * 0.89;
-                const minY = this.height * 0.58;
-                const maxY = this.height * 0.92;
-                return {
-                    x: Math.max(minX, Math.min(maxX, x)),
-                    y: Math.max(minY, Math.min(maxY, y))
+            _getActiveFlamePalette() {
+                return (this.flameThemes && this.flameThemes[this.flameThemeIndex]) || {
+                    id: 'classic',
+                    name: '기본 장작불',
+                    core: [255, 248, 198],
+                    mid: [255, 184, 52],
+                    outer: [245, 108, 24],
+                    tip: [235, 55, 15],
+                    innerMid: '#ff9d2e',
+                    innerOuter: '#d9381e',
+                    groundInner: [255, 145, 45],
+                    groundOuter: [235, 95, 20],
+                    ember: [255, 168, 55]
                 };
+            }
+
+            cycleFlameTheme() {
+                if (!this.flameThemes || !this.flameThemes.length) {
+                    return this._getActiveFlamePalette();
+                }
+                this.flameThemeIndex = (this.flameThemeIndex + 1) % this.flameThemes.length;
+                this.auroraPowderFlash = 1.0;
+                this.stokeFire(32, false);
+                return this.flameThemes[this.flameThemeIndex];
             }
 
             setTimeOfDay(tod) {
@@ -1279,6 +1282,25 @@
                             this.frontDoor.isOpen = false;
                         }
                     }
+                    if (this.gwangbok) {
+                        const housePos = this._getGwangbokHouseDoorPos();
+                        if (weatherType === 'rain') {
+                            this.gwangbok.isWalkingTour = false;
+                            this.gwangbok.goingToHouse = true;
+                            this.gwangbok.targetX = housePos.x;
+                            this.gwangbok.targetY = housePos.y;
+                            this.gwangbok.isMoving = true;
+                        } else if (this.gwangbok.inHouse || this.gwangbok.goingToHouse) {
+                            this.gwangbok.inHouse = false;
+                            this.gwangbok.goingToHouse = false;
+                            const outPos = this._clampToYardFloor(this.width * 0.76, this.height * 0.81);
+                            this.gwangbok.x = housePos.x;
+                            this.gwangbok.y = housePos.y;
+                            this.gwangbok.targetX = outPos.x;
+                            this.gwangbok.targetY = outPos.y;
+                            this.gwangbok.isMoving = true;
+                        }
+                    }
                     if (weatherType === 'snow') {
                         this._pickSnowFrolicTarget('bangul');
                         this._pickSnowFrolicTarget('gwangbok');
@@ -1287,68 +1309,25 @@
                 return this.weather;
             }
 
-            toggleLights() {
-                this.lightsOn = !this.lightsOn;
-                return this.lightsOn;
+            _getGwangbokHouseDoorPos() {
+                const s = this.scale;
+                return {
+                    x: this.width * 0.875,
+                    y: this.height * 0.54 + 14 * s
+                };
             }
 
             /**
-             * 오로라 불멍 가루 뿌리기: 불꽃 색상을 다음 테마로 전환하고 불꽃 파티클을 흩뿌림
+             * 좌표가 앞마당 바닥 영역을 벗어나지 않도록 보정
              */
-            cycleFlameTheme() {
-                this.flameThemeIndex = (this.flameThemeIndex + 1) % this.flameThemes.length;
-                const theme = this.flameThemes[this.flameThemeIndex];
-                this.auroraPowderFlash = 1.0;
-
-                this.targetIntensity = Math.min(1.85, Math.max(this.targetIntensity, 1.55));
-                clearTimeout(this._intensityResetTimer);
-                this._intensityResetTimer = setTimeout(() => {
-                    this.targetIntensity = 1.0;
-                }, 2600);
-
-                for (let i = 0; i < 38; i++) {
-                    this._spawnEmber(true);
-                }
-
-                const s = this.scale;
-                for (let i = 0; i < 18; i++) {
-                    this.sparkles.push({
-                        x: this.chimineaX + (Math.random() - 0.5) * 56 * s,
-                        y: this.chimineaBaseY - (36 + Math.random() * 52) * s,
-                        vx: (Math.random() - 0.5) * 44 * s,
-                        vy: -(24 + Math.random() * 38) * s,
-                        size: (2.2 + Math.random() * 2.4) * s,
-                        life: 0.9 + Math.random() * 0.5,
-                        alpha: 1.0
-                    });
-                }
-
-                return theme;
-            }
-
-            _getActiveFlamePalette() {
-                const base = this.flameThemes[this.flameThemeIndex] || this.flameThemes[0];
-                if (!base.isRainbow) {
-                    return base;
-                }
-                const wave = this.time * 1.4;
-                const r1 = Math.round(135 + 110 * Math.sin(wave));
-                const g1 = Math.round(150 + 100 * Math.sin(wave + 2.1));
-                const b1 = Math.round(165 + 90 * Math.sin(wave + 4.2));
-
-                const r2 = Math.round(115 + 110 * Math.sin(wave + 1.5));
-                const g2 = Math.round(125 + 105 * Math.sin(wave + 3.6));
-                const b2 = Math.round(155 + 95 * Math.sin(wave + 5.7));
-
+            _clampToYardFloor(x, y) {
+                const minX = this.width * 0.10;
+                const maxX = this.width * 0.90;
+                const minY = this.height * 0.57;
+                const maxY = this.height * 0.93;
                 return {
-                    ...base,
-                    mid: [r1, g1, b1],
-                    outer: [r2, g2, b2],
-                    innerMid: `rgb(${r1}, ${g1}, ${b1})`,
-                    innerOuter: `rgb(${r2}, ${g2}, ${b2})`,
-                    groundInner: [r1, g1, b1],
-                    groundOuter: [r2, g2, b2],
-                    ember: [r1, g1, b1]
+                    x: Math.max(minX, Math.min(maxX, x)),
+                    y: Math.max(minY, Math.min(maxY, y))
                 };
             }
 
@@ -1688,10 +1667,19 @@
                     dest = this._clampToYardFloor(this.width * pick.rx, this.height * pick.ry);
                 }
 
-                if (this.gwangbok && this.gwangbok.isWalkingTour) {
-                    this.gwangbok.isWalkingTour = false;
-                    if (typeof this.onGwangbokTourChangeCallback === 'function') {
-                        this.onGwangbokTourChangeCallback(false);
+                if (this.gwangbok) {
+                    if (this.gwangbok.isWalkingTour) {
+                        this.gwangbok.isWalkingTour = false;
+                        if (typeof this.onGwangbokTourChangeCallback === 'function') {
+                            this.onGwangbokTourChangeCallback(false);
+                        }
+                    }
+                    if (this.gwangbok.inHouse || this.gwangbok.goingToHouse) {
+                        const doorPos = this._getGwangbokHouseDoorPos();
+                        this.gwangbok.x = doorPos.x;
+                        this.gwangbok.y = doorPos.y;
+                        this.gwangbok.inHouse = false;
+                        this.gwangbok.goingToHouse = false;
                     }
                 }
 
@@ -1774,6 +1762,14 @@
                         this.onGwangbokTourChangeCallback(false);
                     }
                     return false;
+                }
+
+                if (gb.inHouse || gb.goingToHouse) {
+                    const doorPos = this._getGwangbokHouseDoorPos();
+                    gb.x = doorPos.x;
+                    gb.y = doorPos.y;
+                    gb.inHouse = false;
+                    gb.goingToHouse = false;
                 }
 
                 gb.isWalkingTour = true;
@@ -2128,6 +2124,27 @@
                 });
             }
 
+            _spawnSnowPuff(x, y) {
+                const s = this.scale;
+                if (!this.snowPuffs) {
+                    this.snowPuffs = [];
+                }
+                if (this.snowPuffs.length > 120) {
+                    this.snowPuffs.shift();
+                }
+                const count = 4 + Math.floor(Math.random() * 4);
+                for (let i = 0; i < count; i++) {
+                    this.snowPuffs.push({
+                        x: x + (Math.random() - 0.5) * 18 * s,
+                        y: y + (Math.random() - 0.5) * 6 * s,
+                        vx: (Math.random() - 0.5) * 42 * s,
+                        vy: -(24 + Math.random() * 34) * s,
+                        r: (1.6 + Math.random() * 2.2) * s,
+                        alpha: 0.75 + Math.random() * 0.25
+                    });
+                }
+            }
+
             _initParticles() {
                 this.flames = [];
                 this.embers = [];
@@ -2447,6 +2464,11 @@
                             gb.isMoving = false;
                             gb.facingDir = (this.chimineaX >= gb.x) ? 1 : -1;
                             gb.happyBoost = isGbSnowFrolic ? 1.0 : 0.65;
+
+                            if (gb.goingToHouse && this.weather === 'rain') {
+                                gb.goingToHouse = false;
+                                gb.inHouse = true;
+                            }
 
                             if (isGbSnowFrolic) {
                                 gb.snowPlayPause = 0.28 + Math.random() * 0.6;
@@ -3307,6 +3329,154 @@
                 ctx.fillRect(tblX + 66 * s, tblY + 18 * s, 10 * s, 20 * s);
 
                 this._drawChristmasTree(ctx, w * 0.145, horizonY + 10 * s, s, isDay);
+
+                // 오른쪽 벽돌 벽 쪽 아늑한 나무 광복이 집
+                this._drawGwangbokHouse(ctx, w * 0.875, horizonY + 14 * s, s, isDay);
+
+                ctx.restore();
+            }
+
+            /**
+             * 오른쪽 벽돌 벽 쪽에 놓인 아늑한 나무 광복이 집
+             */
+            _drawGwangbokHouse(ctx, gx, baseY, s, isDay) {
+                const hw = 74 * s;
+                const hh = 54 * s;
+                const roofPeakY = baseY - hh - 26 * s;
+
+                ctx.save();
+
+                // 바닥 그림자
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+                ctx.beginPath();
+                ctx.ellipse(gx, baseY + 4 * s, hw * 0.62, 10 * s, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 집 본체 (따뜻한 목재 벽면)
+                const wallGrad = ctx.createLinearGradient(gx - hw * 0.5, baseY - hh, gx + hw * 0.5, baseY);
+                if (isDay) {
+                    wallGrad.addColorStop(0, '#c89b6e');
+                    wallGrad.addColorStop(1, '#9c6e44');
+                } else {
+                    wallGrad.addColorStop(0, '#7c5838');
+                    wallGrad.addColorStop(1, '#543a24');
+                }
+                ctx.fillStyle = wallGrad;
+                ctx.beginPath();
+                ctx.moveTo(gx - hw * 0.48, baseY);
+                ctx.lineTo(gx - hw * 0.48, baseY - hh);
+                ctx.lineTo(gx, roofPeakY + 8 * s);
+                ctx.lineTo(gx + hw * 0.48, baseY - hh);
+                ctx.lineTo(gx + hw * 0.48, baseY);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(28, 18, 10, 0.45)';
+                ctx.lineWidth = 1.4 * s;
+                ctx.stroke();
+
+                // 세로 나무 판자 결선
+                ctx.strokeStyle = 'rgba(42, 26, 14, 0.28)';
+                ctx.lineWidth = 1 * s;
+                for (let px = -24; px <= 24; px += 12) {
+                    ctx.beginPath();
+                    ctx.moveTo(gx + px * s, baseY - hh + 4 * s);
+                    ctx.lineTo(gx + px * s, baseY - 2 * s);
+                    ctx.stroke();
+                }
+
+                // 어두운 아치형 출입구
+                const doorW = 30 * s;
+                const doorH = 34 * s;
+                ctx.fillStyle = '#1f1612';
+                ctx.beginPath();
+                ctx.moveTo(gx - doorW * 0.5, baseY);
+                ctx.lineTo(gx - doorW * 0.5, baseY - doorH * 0.58);
+                ctx.arc(gx, baseY - doorH * 0.58, doorW * 0.5, Math.PI, 0, false);
+                ctx.lineTo(gx + doorW * 0.5, baseY);
+                ctx.closePath();
+                ctx.fill();
+
+                // 입구 테두리 몰딩
+                ctx.strokeStyle = isDay ? '#5c3a21' : '#3b2414';
+                ctx.lineWidth = 2.2 * s;
+                ctx.stroke();
+
+                // 비가 와서 광복이가 집 안에 들어가 있으면 입구에서 얼굴을 빼꼼 내밀기
+                if (this.gwangbok && this.gwangbok.inHouse) {
+                    ctx.save();
+                    ctx.translate(gx, baseY - 12 * s);
+                    ctx.fillStyle = '#e0ad72';
+                    ctx.beginPath();
+                    ctx.moveTo(-7 * s, -5 * s);
+                    ctx.lineTo(-12 * s, -8 * s);
+                    ctx.lineTo(-9 * s, -1 * s);
+                    ctx.closePath();
+                    ctx.moveTo(7 * s, -5 * s);
+                    ctx.lineTo(12 * s, -8 * s);
+                    ctx.lineTo(9 * s, -1 * s);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#ecc088';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 9.5 * s, 8.2 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#252322';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 3 * s, 5 * s, 3.6 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#141210';
+                    ctx.beginPath();
+                    ctx.arc(-3.5 * s, -1.5 * s, 1.5 * s, 0, Math.PI * 2);
+                    ctx.arc(3.5 * s, -1.5 * s, 1.5 * s, 0, Math.PI * 2);
+                    ctx.ellipse(0, 1.4 * s, 2 * s, 1.4 * s, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 박공 지붕 (짙은 붉은갈색 슁글 느낌)
+                ctx.fillStyle = isDay ? '#7c2d12' : '#4a1d0d';
+                ctx.beginPath();
+                ctx.moveTo(gx - hw * 0.62, baseY - hh + 5 * s);
+                ctx.lineTo(gx, roofPeakY);
+                ctx.lineTo(gx + hw * 0.62, baseY - hh + 5 * s);
+                ctx.lineTo(gx + hw * 0.56, baseY - hh + 12 * s);
+                ctx.lineTo(gx, roofPeakY + 8 * s);
+                ctx.lineTo(gx - hw * 0.56, baseY - hh + 12 * s);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(20, 10, 6, 0.55)';
+                ctx.lineWidth = 1.2 * s;
+                ctx.stroke();
+
+                // 눈 오는 날 지붕 위에 쌓인 눈
+                if (this.weather === 'snow') {
+                    ctx.strokeStyle = isDay ? 'rgba(255, 255, 255, 0.92)' : 'rgba(226, 238, 248, 0.8)';
+                    ctx.lineWidth = 4.2 * s;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(gx - hw * 0.58, baseY - hh + 5 * s);
+                    ctx.lineTo(gx, roofPeakY);
+                    ctx.lineTo(gx + hw * 0.58, baseY - hh + 5 * s);
+                    ctx.stroke();
+                }
+
+                // '광복이' 나무 문패
+                const plateW = 36 * s;
+                const plateH = 11.5 * s;
+                const plateY = baseY - hh + 2 * s;
+                ctx.fillStyle = isDay ? '#fef3c7' : '#e7d5b2';
+                ctx.strokeStyle = '#5c3a21';
+                ctx.lineWidth = 1.2 * s;
+                ctx.beginPath();
+                ctx.roundRect(gx - plateW * 0.5, plateY - plateH * 0.5, plateW, plateH, 3 * s);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#451a03';
+                ctx.font = `700 ${Math.round(7.8 * s)}px "Noto Sans KR", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('광복이', gx, plateY + 0.4 * s);
 
                 ctx.restore();
             }
@@ -4508,7 +4678,7 @@
 
             _drawGwangbokDog(ctx) {
                 const gb = this.gwangbok;
-                if (!gb) return;
+                if (!gb || gb.inHouse) return;
                 const s = this.scale * 1.12;
                 const isWalking = Boolean(gb.isMoving);
                 const isBarking = gb.barkPulse > 0.12;
@@ -4912,7 +5082,7 @@
             }
 
             _drawGwangbokNameTag(ctx) {
-                if (!this.showDogName || !this.gwangbok) return;
+                if (!this.showDogName || !this.gwangbok || this.gwangbok.inHouse) return;
                 const gb = this.gwangbok;
                 const s = this.scale * 1.12;
                 const topOffset = gb.isMoving ? 72 : 82;
