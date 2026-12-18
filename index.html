@@ -495,26 +495,39 @@
             _setupFireAmbience() {
                 if (!this.ctx || !this.masterGain) return;
                 try {
-                    const bufferSize = this.ctx.sampleRate * 2;
+                    const bufferSize = this.ctx.sampleRate * 3;
                     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
                     const data = buffer.getChannelData(0);
                     let lastOut = 0;
                     for (let i = 0; i < bufferSize; i++) {
                         const white = Math.random() * 2 - 1;
-                        data[i] = (lastOut + (0.025 * white)) / 1.025;
+                        // 브라운 노이즈를 부드럽게 다듬어 깊고 포근한 벽난로 저역 베이스 형성
+                        data[i] = (lastOut + (0.018 * white)) / 1.018;
                         lastOut = data[i];
-                        data[i] *= 2.8;
+                        data[i] *= 3.1;
                     }
                     const noise = this.ctx.createBufferSource();
                     noise.buffer = buffer;
                     noise.loop = true;
 
+                    // 1) 깊고 따뜻한 저역 로우패스 필터 (약 190Hz 중심, 느리게 일렁임)
                     const filter = this.ctx.createBiquadFilter();
                     filter.type = 'lowpass';
-                    filter.frequency.value = 340;
+                    filter.frequency.value = 190;
+                    filter.Q.value = 0.7;
+
+                    // 느린 LFO로 불길이 숨 쉬듯 은은하게 움직이는 느낌 부여
+                    const lfo = this.ctx.createOscillator();
+                    const lfoGain = this.ctx.createGain();
+                    lfo.type = 'sine';
+                    lfo.frequency.value = 0.14;
+                    lfoGain.gain.value = 48; // 142Hz ~ 238Hz 사이를 아주 부드럽게 순환
+                    lfo.connect(lfoGain);
+                    lfoGain.connect(filter.frequency);
+                    lfo.start();
 
                     this.fireGain = this.ctx.createGain();
-                    this.fireGain.gain.value = this.volumes.fire * 0.28;
+                    this.fireGain.gain.value = this.volumes.fire * 0.30;
 
                     noise.connect(filter);
                     filter.connect(this.fireGain);
@@ -590,29 +603,98 @@
             }
 
             _startCrackleLoop() {
-                if (this.crackleTimer) clearInterval(this.crackleTimer);
-                this.crackleTimer = setInterval(() => {
-                    if (!this.ctx || !this.isPlaying || this.volumes.fire <= 0.01) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const osc = this.ctx.createOscillator();
-                        const gain = this.ctx.createGain();
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(120 + Math.random() * 260, now);
-                        osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
-
-                        const vol = Math.min(0.25, this.volumes.fire * (0.08 + Math.random() * 0.12));
-                        gain.gain.setValueAtTime(vol, now);
-                        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
-
-                        osc.connect(gain);
-                        gain.connect(this.masterGain);
-                        osc.start(now);
-                        osc.stop(now + 0.07);
-                    } catch (err) {
-                        // 무시
+                if (this.crackleTimer) {
+                    clearTimeout(this.crackleTimer);
+                    this.crackleTimer = null;
+                }
+                // 수면 유도에 편안하도록 고역을 부드럽게 다듬은 마른 장작 파열음 합성
+                const playSnapPop = (startTime, freqMin, freqMax, qVal, duration, gainPeak) => {
+                    if (!this.ctx || this.ctx.state !== 'running' || !this.masterGain) return;
+                    const sampleCount = Math.max(128, Math.floor(this.ctx.sampleRate * duration));
+                    const buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < sampleCount; i++) {
+                        // 부드럽고 자연스럽게 감쇠하는 엔벨로프
+                        const env = Math.pow(1 - i / sampleCount, 2.2);
+                        data[i] = (Math.random() * 2 - 1) * env;
                     }
-                }, 240);
+
+                    const src = this.ctx.createBufferSource();
+                    src.buffer = buffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.value = freqMin + Math.random() * (freqMax - freqMin);
+                    filter.Q.value = qVal;
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.0001, startTime);
+                    gain.gain.linearRampToValueAtTime(gainPeak, startTime + 0.004);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+                    src.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.masterGain);
+                    src.start(startTime);
+                    src.stop(startTime + duration + 0.006);
+                };
+
+                const scheduleNextCrackle = () => {
+                    if (this.crackleTimer) {
+                        clearTimeout(this.crackleTimer);
+                        this.crackleTimer = null;
+                    }
+                    // 잠들기 좋은 편안하고 여유로운 간격 (180ms ~ 580ms)
+                    const delay = 180 + Math.random() * 400;
+                    this.crackleTimer = setTimeout(() => {
+                        if (this.ctx && this.ctx.state === 'running' && this.isPlaying && this.volumes.fire > 0.01) {
+                            try {
+                                const now = this.ctx.currentTime;
+                                const fireVol = this.volumes.fire;
+                                const roll = Math.random();
+
+                                // 1) 기본: 포근하고 귀가 편안한 마른 장작 '탁/톡' 파열음 (1000~2600Hz)
+                                if (roll < 0.72) {
+                                    const peak = Math.min(0.24, fireVol * (0.10 + Math.random() * 0.11));
+                                    playSnapPop(now, 1000, 2600, 1.5 + Math.random() * 1.4, 0.026 + Math.random() * 0.026, peak);
+                                }
+
+                                // 2) 가끔 들리는 아늑한 연속 '타닥탁' 클러스터
+                                if (roll > 0.62) {
+                                    const burstCount = Math.random() > 0.6 ? 3 : 2;
+                                    for (let i = 0; i < burstCount; i++) {
+                                        const offset = i * (0.045 + Math.random() * 0.055);
+                                        const peak = Math.min(0.21, fireVol * (0.08 + Math.random() * 0.10));
+                                        playSnapPop(now + offset, 1100, 2500, 1.7 + Math.random() * 1.4, 0.024 + Math.random() * 0.024, peak);
+                                    }
+                                }
+
+                                // 3) 간헐적인 깊고 부드러운 나무 갈라짐 '툭' 공명 (380~750Hz)
+                                if (Math.random() < 0.28) {
+                                    const peak = Math.min(0.24, fireVol * (0.09 + Math.random() * 0.11));
+                                    playSnapPop(now + Math.random() * 0.05, 380, 750, 1.3 + Math.random() * 1.0, 0.055 + Math.random() * 0.035, peak);
+
+                                    const osc = this.ctx.createOscillator();
+                                    const g = this.ctx.createGain();
+                                    osc.type = 'sine';
+                                    osc.frequency.setValueAtTime(115 + Math.random() * 90, now);
+                                    osc.frequency.exponentialRampToValueAtTime(48, now + 0.075);
+                                    g.gain.setValueAtTime(Math.min(0.14, fireVol * 0.09), now);
+                                    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+                                    osc.connect(g);
+                                    g.connect(this.masterGain);
+                                    osc.start(now);
+                                    osc.stop(now + 0.085);
+                                }
+                            } catch (err) {
+                                // 오디오 예외 안전 가드
+                            }
+                        }
+                        scheduleNextCrackle();
+                    }, delay);
+                };
+
+                scheduleNextCrackle();
             }
 
             _startCricketLoop() {
