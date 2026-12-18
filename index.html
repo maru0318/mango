@@ -727,17 +727,37 @@
                 if (!this.ctx || !this.isPlaying) return;
                 try {
                     const now = this.ctx.currentTime;
-                    const osc = this.ctx.createOscillator();
+                    const fireVol = this.volumes.fire;
+
+                    // 1) 장작이 불길에 닿을 때 부드럽게 치솟는 짧은 바람/불꽃 스우시 (whoosh)
+                    const whooshDur = 0.16;
+                    const sampleCount = Math.floor(this.ctx.sampleRate * whooshDur);
+                    const buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < sampleCount; i++) {
+                        const t = i / sampleCount;
+                        const env = Math.sin(t * Math.PI) * 0.7;
+                        data[i] = (Math.random() * 2 - 1) * env;
+                    }
+                    const noiseSrc = this.ctx.createBufferSource();
+                    noiseSrc.buffer = buffer;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(320, now);
+                    filter.frequency.exponentialRampToValueAtTime(680, now + whooshDur);
+                    filter.Q.value = 1.2;
+
                     const gain = this.ctx.createGain();
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(190 + Math.random() * 90, now);
-                    osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
-                    gain.gain.setValueAtTime(0.18 * this.volumes.fire, now);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
-                    osc.connect(gain);
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.linearRampToValueAtTime(0.16 * fireVol, now + 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + whooshDur);
+
+                    noiseSrc.connect(filter);
+                    filter.connect(gain);
                     gain.connect(this.masterGain);
-                    osc.start(now);
-                    osc.stop(now + 0.18);
+                    noiseSrc.start(now);
+                    noiseSrc.stop(now + whooshDur + 0.01);
                 } catch (err) {
                     // 무시
                 }
@@ -747,60 +767,97 @@
                 if (!this.ctx || !this.isPlaying) return;
                 try {
                     const now = this.ctx.currentTime;
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(115, now);
-                    osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
-                    gain.gain.setValueAtTime(0.28 * this.volumes.fire, now);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
-                    osc.connect(gain);
-                    gain.connect(this.masterGain);
-                    osc.start(now);
-                    osc.stop(now + 0.2);
-                } catch (err) {
-                    // 무시
-                }
-            }
+                    const fireVol = Math.max(0.15, this.volumes.fire);
 
-            playDogStepSound() {
-                if (!this.ctx || !this.isPlaying) return;
-                try {
-                    const now = this.ctx.currentTime;
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(175 + Math.random() * 40, now);
-                    osc.frequency.exponentialRampToValueAtTime(75, now + 0.045);
-                    gain.gain.setValueAtTime(0.045, now);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-                    osc.connect(gain);
-                    gain.connect(this.masterGain);
-                    osc.start(now);
-                    osc.stop(now + 0.055);
-                } catch (err) {
-                    // 무시
-                }
-            }
+                    // 1) 마른 참나무 장작의 따뜻하고 공명감 있는 '툭' 안착음 (160Hz -> 65Hz)
+                    const oscSine = this.ctx.createOscillator();
+                    const oscTri = this.ctx.createOscillator();
+                    const thudGain = this.ctx.createGain();
 
-            playDogHappyChime() {
-                if (!this.ctx || !this.isPlaying) return;
-                try {
-                    const now = this.ctx.currentTime;
-                    const notes = [523.25, 659.25, 783.99];
-                    notes.forEach((freq, idx) => {
-                        const start = now + idx * 0.07;
-                        const osc = this.ctx.createOscillator();
-                        const gain = this.ctx.createGain();
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(freq, start);
-                        gain.gain.setValueAtTime(0.0001, start);
-                        gain.gain.linearRampToValueAtTime(0.06, start + 0.015);
-                        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
-                        osc.connect(gain);
-                        gain.connect(this.masterGain);
-                        osc.start(start);
-                        osc.stop(start + 0.19);
+                    oscSine.type = 'sine';
+                    oscSine.frequency.setValueAtTime(160, now);
+                    oscSine.frequency.exponentialRampToValueAtTime(65, now + 0.14);
+
+                    oscTri.type = 'triangle';
+                    oscTri.frequency.setValueAtTime(145, now);
+                    oscTri.frequency.exponentialRampToValueAtTime(58, now + 0.11);
+
+                    thudGain.gain.setValueAtTime(0.0001, now);
+                    thudGain.gain.linearRampToValueAtTime(0.28 * fireVol, now + 0.008);
+                    thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+
+                    oscSine.connect(thudGain);
+                    oscTri.connect(thudGain);
+                    thudGain.connect(this.masterGain);
+
+                    oscSine.start(now);
+                    oscTri.start(now);
+                    oscSine.stop(now + 0.17);
+                    oscTri.stop(now + 0.17);
+
+                    // 2) 화로 속 잿불·재가 흩어지는 짧은 바스락거림 (500~900Hz 밴드패스 노이즈)
+                    const rustleDur = 0.18;
+                    const rustleSamples = Math.floor(this.ctx.sampleRate * rustleDur);
+                    const rustleBuf = this.ctx.createBuffer(1, rustleSamples, this.ctx.sampleRate);
+                    const rustleData = rustleBuf.getChannelData(0);
+                    for (let i = 0; i < rustleSamples; i++) {
+                        const env = Math.pow(1 - i / rustleSamples, 1.8);
+                        rustleData[i] = (Math.random() * 2 - 1) * env;
+                    }
+                    const rustleSrc = this.ctx.createBufferSource();
+                    rustleSrc.buffer = rustleBuf;
+
+                    const rustleFilter = this.ctx.createBiquadFilter();
+                    rustleFilter.type = 'bandpass';
+                    rustleFilter.frequency.value = 500 + Math.random() * 400;
+                    rustleFilter.Q.value = 1.4;
+
+                    const rustleGain = this.ctx.createGain();
+                    rustleGain.gain.setValueAtTime(0.0001, now);
+                    rustleGain.gain.linearRampToValueAtTime(0.18 * fireVol, now + 0.015);
+                    rustleGain.gain.exponentialRampToValueAtTime(0.0001, now + rustleDur);
+
+                    rustleSrc.connect(rustleFilter);
+                    rustleFilter.connect(rustleGain);
+                    rustleGain.connect(this.masterGain);
+                    rustleSrc.start(now);
+                    rustleSrc.stop(now + rustleDur + 0.01);
+
+                    // 3) 충격 후 80~220ms 뒤 자연스럽게 튀는 마른 장작 스파크('탁! 타닥!')
+                    const sparkOffsets = [
+                        0.085 + Math.random() * 0.04,
+                        0.155 + Math.random() * 0.065
+                    ];
+                    sparkOffsets.forEach((offset, idx) => {
+                        const sparkTime = now + offset;
+                        const sparkDur = 0.028 + Math.random() * 0.02;
+                        const sparkSamples = Math.max(128, Math.floor(this.ctx.sampleRate * sparkDur));
+                        const sparkBuf = this.ctx.createBuffer(1, sparkSamples, this.ctx.sampleRate);
+                        const sparkData = sparkBuf.getChannelData(0);
+                        for (let i = 0; i < sparkSamples; i++) {
+                            const env = Math.pow(1 - i / sparkSamples, 2.4);
+                            sparkData[i] = (Math.random() * 2 - 1) * env;
+                        }
+
+                        const sparkSrc = this.ctx.createBufferSource();
+                        sparkSrc.buffer = sparkBuf;
+
+                        const sparkFilter = this.ctx.createBiquadFilter();
+                        sparkFilter.type = 'bandpass';
+                        sparkFilter.frequency.value = 1350 + Math.random() * 1450;
+                        sparkFilter.Q.value = 1.9;
+
+                        const sparkGain = this.ctx.createGain();
+                        const peak = (idx === 0 ? 0.22 : 0.16) * fireVol;
+                        sparkGain.gain.setValueAtTime(0.0001, sparkTime);
+                        sparkGain.gain.linearRampToValueAtTime(peak, sparkTime + 0.003);
+                        sparkGain.gain.exponentialRampToValueAtTime(0.0001, sparkTime + sparkDur);
+
+                        sparkSrc.connect(sparkFilter);
+                        sparkFilter.connect(sparkGain);
+                        sparkGain.connect(this.masterGain);
+                        sparkSrc.start(sparkTime);
+                        sparkSrc.stop(sparkTime + sparkDur + 0.008);
                     });
                 } catch (err) {
                     // 무시
