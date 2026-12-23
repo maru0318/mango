@@ -6576,7 +6576,25 @@
                 if (timerActiveHud) timerActiveHud.classList.add('hidden');
                 if (timerActionControls) timerActionControls.classList.add('hidden');
                 if (timerPauseResumeBtn) timerPauseResumeBtn.textContent = '일시정지';
-                showZenMessage(completed ? '불멍 타이머가 종료되었습니다.' : '불멍 타이머를 취소했습니다.');
+
+                if (completed) {
+                    if (soundEngine && soundEngine.isPlaying) {
+                        if (masterAudioBtn) {
+                            masterAudioBtn.click();
+                        } else if (typeof soundEngine.muteAll === 'function') {
+                            soundEngine.muteAll();
+                            userExplicitlyMuted = true;
+                            updateAudioButtonUI(false);
+                        }
+                    } else if (soundEngine && typeof soundEngine.muteAll === 'function') {
+                        soundEngine.muteAll();
+                        userExplicitlyMuted = true;
+                        updateAudioButtonUI(false);
+                    }
+                    showZenMessage('불멍 타이머가 종료되어 소리도 함께 꺼졌습니다.');
+                } else {
+                    showZenMessage('불멍 타이머를 취소했습니다.');
+                }
             }
 
             function startBulmeongTimer(minutes) {
