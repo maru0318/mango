@@ -6276,15 +6276,64 @@
                 wishInput.disabled = false;
                 sendWishBtn.disabled = false;
                 wishModal.classList.remove('hidden');
+                wishModal.style.display = 'flex';
             }
 
             function closeWishModal() {
                 wishModal.classList.add('hidden');
+                wishModal.style.display = 'none';
+                wishPaperBox.classList.remove('burning-paper');
+                wishFeedback.classList.add('hidden');
+                wishInput.disabled = false;
+                sendWishBtn.disabled = false;
             }
 
             document.getElementById('openWishBtn').addEventListener('click', (e) => {
                 e.stopPropagation();
                 openWishModal();
+            });
+            document.getElementById('closeWishModalBtn').addEventListener('click', closeWishModal);
+            document.getElementById('cancelWishBtn').addEventListener('click', closeWishModal);
+
+            // 모달 바깥 어두운 배경(backdrop) 클릭 시 닫기
+            wishModal.addEventListener('click', (e) => {
+                if (e.target === wishModal) {
+                    closeWishModal();
+                }
+            });
+
+            // 소원 입력창에서 Enter 키로도 소원 전송 (Shift+Enter는 줄바꿈)
+            wishInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendWishBtn.click();
+                }
+            });
+
+            sendWishBtn.addEventListener('click', () => {
+                if (sendWishBtn.disabled) return;
+                sendWishBtn.disabled = true;
+                wishInput.disabled = true;
+                const wishText = wishInput.value;
+                wishInput.value = '';
+                wishFeedback.classList.remove('hidden');
+
+                try {
+                    renderer.makeWishOnStar(wishText);
+                } catch (_) {}
+
+                try {
+                    if (soundEngine && typeof soundEngine.playShootingStarChime === 'function') {
+                        soundEngine.playShootingStarChime();
+                    } else if (soundEngine && typeof soundEngine.playDogHappyChime === 'function') {
+                        soundEngine.playDogHappyChime();
+                    }
+                } catch (_) {}
+
+                setTimeout(() => {
+                    closeWishModal();
+                    showZenMessage('별똥별에 담은 소원이 밤하늘 별빛 속으로 전해졌습니다! ✨');
+                }, 850);
             });
             document.getElementById('closeWishModalBtn').addEventListener('click', closeWishModal);
             document.getElementById('cancelWishBtn').addEventListener('click', closeWishModal);
