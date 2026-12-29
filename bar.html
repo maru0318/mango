@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>창고 개조 불멍 아지트 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0c0b0e;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            touch-action: none;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(18, 16, 20, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 190, 120, 0.22);
+        }
+    </style>
+</head>
+<body class="text-amber-50">
+    <!-- 3D 캔버스 -->
+    <div id="canvas-container"></div>
+
+    <!-- 상단 UI -->
+    <div class="fixed top-4 left-4 right-4 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto shadow-lg">
+            <h1 class="text-sm sm:text-base font-bold text-amber-300 flex items-center gap-2">
+                <span>🔥</span> 창고 불멍 아지트
+            </h1>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pointer-events-auto">
+            <button id="btn-toggle-lights" class="glass-panel hover:bg-amber-900/40 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 transition shadow-lg">
+                💡 조명
+            </button>
+            <button id="btn-toggle-time" class="glass-panel hover:bg-amber-900/40 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 transition shadow-lg">
+                🌙 밤
+            </button>
+        </div>
+    </div>
+
+    <!-- 하단 모바일 이동 패드 -->
+    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 flex gap-2 z-10 pointer-events-auto">
+        <button data-key="KeyW" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">↑</button>
+        <button data-key="KeyS" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">↓</button>
+        <button data-key="KeyA" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">←</button>
+        <button data-key="KeyD" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">→</button>
+    </div>
+
+    <script>
+        // 전역 변수 설정
+        let scene, camera, renderer;
+        let fireLight, ambientLight, stringLightGroup, moonLight, winGlassMat;
+        let pendantLight, pendantBulbMat, ceilingFanBlades;
+        let lightsOn = true;
+        let isDay = false;
+
+        // 화로 위치 (뒷벽 중앙)
+        const firePos = { x: 0, z: -0.95 };
+
+        // 문 개폐 관련 변수
+        let leftDoorPivot, rightDoorPivot;
+        let doorMeshes = [];
+        let isDoorOpen = true;
+        let doorAngleTarget = 1.65;
+
+        // 바닥 클릭 이동 관련 변수
+        let floorMeshes = [];
+        let moveTarget = null;
+        let targetRing;
+
+        // 불꽃 및 불씨 파티클
+        let flames = [];
+        let embers;
+        let emberPositions;
+
+        // 카메라 이동 및 시점 제어
+        const keys = { KeyW: false, KeyA: false, KeyS: false, KeyD: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+        let yaw = 0;
+        let pitch = -0.05;
+        let isDragging = false;
+        let pointerDownPos = { x: 0, y: 0 };
+        let lastPointerPos = { x: 0, y: 0 };
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        // 콘크리트 바닥 텍스처 생성
+        function createConcreteTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#3b3a3e';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 6000; i++) {
+                const v = 45 + Math.floor(Math.random() * 40);
+                ctx.fillStyle = `rgba(${v},${v},${v + 2},0.35)`;
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 2);
+            return tex;
+        }
+
+        // 적벽돌 텍스처 생성
+        function createBrickTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#2d2624';
+            ctx.fillRect(0, 0, 512, 512);
+            const rows = 16, cols = 8;
+            const bh = 512 / rows, bw = 512 / cols;
+            for (let r = 0; r < rows; r++) {
+                const offset = (r % 2) * (bw / 2);
+                for (let col = -1; col <= cols; col++) {
+                    const shade = 75 + Math.floor(Math.random() * 35);
+                    ctx.fillStyle = `rgb(${shade + 25}, ${shade - 10}, ${shade - 22})`;
+                    ctx.fillRect(col * bw + offset + 3, r * bh + 3, bw - 6, bh - 6);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 2);
+            return tex;
+        }
+
+        // 라탄(Rattan) 위빙 텍스처 생성
+        function createRattanTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#3c2918';
+            ctx.fillRect(0, 0, 256, 256);
+
+            const step = 16;
+            for (let y = 0; y < 256; y += step) {
+                for (let x = 0; x < 256; x += step) {
+                    const isEven = ((x / step) + (y / step)) % 2 === 0;
+                    const grad = ctx.createLinearGradient(x, y, x + step, y + step);
+                    if (isEven) {
+                        grad.addColorStop(0, '#c89e6c');
+                        grad.addColorStop(0.5, '#a87d4c');
+                        grad.addColorStop(1, '#7a5733');
+                    } else {
+                        grad.addColorStop(0, '#8f663c');
+                        grad.addColorStop(0.5, '#b88d5b');
+                        grad.addColorStop(1, '#5e4124');
+                    }
+                    ctx.fillStyle = grad;
+                    if (isEven) {
+                        ctx.fillRect(x + 1, y + 3, step - 2, step - 6);
+                    } else {
+                        ctx.fillRect(x + 3, y + 1, step - 6, step - 2);
+                    }
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 3);
+            return tex;
+        }
+
+        // 아늑한 실내 우드 패널(웨인스코팅/템바보드) + 아이보리 벽지 텍스처 생성
+        function createCozyWallTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // 상단 따뜻한 아이보리/크림 톤 페인트 벽
+            const topGrad = ctx.createLinearGradient(0, 0, 0, 320);
+            topGrad.addColorStop(0, '#dfd4c4');
+            topGrad.addColorStop(1, '#d1c3af');
+            ctx.fillStyle = topGrad;
+            ctx.fillRect(0, 0, 512, 320);
+
+            // 은은한 패브릭/회벽 질감 노이즈
+            for (let i = 0; i < 3000; i++) {
+                const a = Math.random() * 0.04;
+                ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,250,240,${a})` : `rgba(120,100,80,${a})`;
+                ctx.fillRect(Math.random() * 512, Math.random() * 320, 2, 2);
+            }
+
+            // 중간 원목 몰딩(허리 몰딩)
+            ctx.fillStyle = '#5c402c';
+            ctx.fillRect(0, 314, 512, 12);
+            ctx.fillStyle = '#7c5a40';
+            ctx.fillRect(0, 314, 512, 3);
+
+            // 하단 따뜻한 원목 세로 패널(템바보드/루버)
+            const slats = 16;
+            const sw = 512 / slats;
+            for (let i = 0; i < slats; i++) {
+                const x = i * sw;
+                const grad = ctx.createLinearGradient(x, 0, x + sw, 0);
+                grad.addColorStop(0, '#5a3d28');
+                grad.addColorStop(0.25, '#8c6443');
+                grad.addColorStop(0.75, '#7c5638');
+                grad.addColorStop(1, '#4a301e');
+                ctx.fillStyle = grad;
+                ctx.fillRect(x, 326, sw, 186);
+
+                // 세로 홈 그림자
+                ctx.fillStyle = 'rgba(30, 18, 10, 0.55)';
+                ctx.fillRect(x, 326, 2, 186);
+            }
+
+            // 하단 걸레받이
+            ctx.fillStyle = '#3d281a';
+            ctx.fillRect(0, 496, 512, 16);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 1);
+            return tex;
+        }
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0c0b0e);
+            scene.fog = new THREE.FogExp2(0x0c0b0e, 0.042);
+
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 1.45, 1.1);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            setupLights();
+            buildWarehouse();
+            buildYard();
+            buildChiminea();
+            buildFurniture();
+            buildStringLights();
+            setupEvents();
+
+            animate();
+        }
+
+        function setupLights() {
+            ambientLight = new THREE.AmbientLight(0x2e2a38, 0.8);
+            scene.add(ambientLight);
+
+            fireLight = new THREE.PointLight(0xff7b29, 3.2, 16, 1.4);
+            fireLight.position.set(firePos.x, 1.0, firePos.z + 0.5);
+            fireLight.castShadow = true;
+            fireLight.shadow.mapSize.width = 1024;
+            fireLight.shadow.mapSize.height = 1024;
+            scene.add(fireLight);
+
+            moonLight = new THREE.DirectionalLight(0x5b7bb5, 0.45);
+            moonLight.position.set(12, 8, -10);
+            scene.add(moonLight);
+        }
+
+        function buildWarehouse() {
+            const wallTex = createCozyWallTexture();
+            const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
+            const floorMat = new THREE.MeshStandardMaterial({ map: createConcreteTexture(), roughness: 0.88, metalness: 0.1 });
+            const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x1d1c20, roughness: 0.9 });
+            const doorMetalMat = new THREE.MeshStandardMaterial({ color: 0x262930, metalness: 0.65, roughness: 0.45 });
+
+            // 바닥 (5.5m x 3.0m)
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 3.0), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            floorMeshes.push(floor);
+
+            // 천장
+            const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 3.0), ceilingMat);
+            ceiling.position.y = 3.0;
+            ceiling.rotation.x = Math.PI / 2;
+            scene.add(ceiling);
+
+            // 뒷벽 (Z = -1.5)
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.0, 0.2), wallMat);
+            backWall.position.set(0, 1.5, -1.5);
+            backWall.receiveShadow = true;
+            scene.add(backWall);
+
+            // 왼쪽 벽 (X = -2.75)
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.0, 3.0), wallMat);
+            leftWall.position.set(-2.75, 1.5, 0);
+            leftWall.receiveShadow = true;
+            scene.add(leftWall);
+
+            // 오른쪽 벽 (X = 2.75)
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.0, 3.0), wallMat);
+            rightWall.position.set(2.75, 1.5, 0);
+            rightWall.receiveShadow = true;
+            scene.add(rightWall);
+
+            // 앞벽 (Z = 1.5, 가운데 1.8m 문 개구부)
+            const frontLeft = new THREE.Mesh(new THREE.BoxGeometry(1.85, 3.0, 0.2), wallMat);
+            frontLeft.position.set(-1.825, 1.5, 1.5);
+            scene.add(frontLeft);
+
+            const frontRight = new THREE.Mesh(new THREE.BoxGeometry(1.85, 3.0, 0.2), wallMat);
+            frontRight.position.set(1.825, 1.5, 1.5);
+            scene.add(frontRight);
+
+            const frontTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.2), wallMat);
+            frontTop.position.set(0, 2.55, 1.5);
+            scene.add(frontTop);
+
+            // 왼쪽 문 피벗 (경첩 위치: X = -0.9, Z = 1.5)
+            leftDoorPivot = new THREE.Group();
+            leftDoorPivot.position.set(-0.9, 0, 1.5);
+            const leftOpenDoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.08, 0.06), doorMetalMat);
+            leftOpenDoor.position.set(0.45, 1.04, 0);
+            leftDoorPivot.add(leftOpenDoor);
+
+            // 왼쪽 문 손잡이 (안팎)
+            const handleMat = new THREE.MeshStandardMaterial({ color: 0xc8a96e, metalness: 0.85, roughness: 0.25 });
+            const lHandleIn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.08), handleMat);
+            lHandleIn.position.set(0.8, 1.0, -0.05);
+            leftDoorPivot.add(lHandleIn);
+            const lHandleOut = lHandleIn.clone();
+            lHandleOut.position.z = 0.05;
+            leftDoorPivot.add(lHandleOut);
+            leftDoorPivot.rotation.y = -1.65;
+            scene.add(leftDoorPivot);
+
+            // 오른쪽 문 피벗 (경첩 위치: X = 0.9, Z = 1.5)
+            rightDoorPivot = new THREE.Group();
+            rightDoorPivot.position.set(0.9, 0, 1.5);
+            const rightOpenDoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.08, 0.06), doorMetalMat);
+            rightOpenDoor.position.set(-0.45, 1.04, 0);
+            rightDoorPivot.add(rightOpenDoor);
+
+            // 오른쪽 문 손잡이 (안팎)
+            const rHandleIn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.08), handleMat);
+            rHandleIn.position.set(-0.8, 1.0, -0.05);
+            rightDoorPivot.add(rHandleIn);
+            const rHandleOut = rHandleIn.clone();
+            rHandleOut.position.z = 0.05;
+            rightDoorPivot.add(rHandleOut);
+            rightDoorPivot.rotation.y = 1.65;
+            scene.add(rightDoorPivot);
+
+            doorMeshes = [leftOpenDoor, rightOpenDoor, lHandleIn, lHandleOut, rHandleIn, rHandleOut];
+
+            // 왼쪽 벽 창문 (아늑한 우드 패널 벽면에 어울리는 따뜻한 원목 프레임 & 격자 창살)
+            const windowFrameMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.78, metalness: 0.05 });
+            const windowSillMat = new THREE.MeshStandardMaterial({ color: 0x4a301e, roughness: 0.72, metalness: 0.05 });
+            winGlassMat = new THREE.MeshBasicMaterial({ color: 0x162238 });
+            const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.1), winGlassMat);
+            winGlass.position.set(-2.63, 1.55, 0);
+            winGlass.rotation.y = Math.PI / 2;
+            scene.add(winGlass);
+
+            // 원목 외곽 프레임
+            const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.50), windowFrameMat);
+            frameTop.position.set(-2.61, 2.11, 0);
+            scene.add(frameTop);
+
+            const frameBottom = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.50), windowFrameMat);
+            frameBottom.position.set(-2.61, 0.99, 0);
+            scene.add(frameBottom);
+
+            // 하단 돌출 우드 창틀(선반)
+            const windowSill = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 1.58), windowSillMat);
+            windowSill.position.set(-2.57, 0.96, 0);
+            windowSill.castShadow = true;
+            windowSill.receiveShadow = true;
+            scene.add(windowSill);
+
+            const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.20, 0.08), windowFrameMat);
+            frameLeft.position.set(-2.61, 1.55, -0.71);
+            scene.add(frameLeft);
+
+            const frameRight = frameLeft.clone();
+            frameRight.position.z = 0.71;
+            scene.add(frameRight);
+
+            // 중앙 세로·가로 원목 격자 창살
+            const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.1, 0.045), windowFrameMat);
+            mullionV.position.set(-2.62, 1.55, 0);
+            scene.add(mullionV);
+
+            const mullionH = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 1.4), windowFrameMat);
+            mullionH.position.set(-2.62, 1.55, 0);
+            scene.add(mullionH);
+
+            // 창문을 바라봤을 때 오른쪽 구석(-2.22, -1.05)에 TV 다이(거실장) & 40인치 TV 배치
+            const tvStandGroup = new THREE.Group();
+            tvStandGroup.position.set(-2.22, 0, -1.05);
+            tvStandGroup.rotation.y = Math.PI / 4;
+
+            const standWoodMat = new THREE.MeshStandardMaterial({ color: 0x4e321d, roughness: 0.8 });
+            const standLegMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, metalness: 0.7, roughness: 0.4 });
+            const standBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.36, 0.38), standWoodMat);
+            standBody.position.y = 0.34;
+            standBody.castShadow = true;
+            standBody.receiveShadow = true;
+            tvStandGroup.add(standBody);
+
+            const shelfLine = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.32, 0.015), standLegMat);
+            shelfLine.position.set(0, 0.34, 0.192);
+            tvStandGroup.add(shelfLine);
+
+            [[-0.48, -0.14], [0.48, -0.14], [-0.48, 0.14], [0.48, 0.14]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.18, 8), standLegMat);
+                leg.position.set(lx, 0.09, lz);
+                tvStandGroup.add(leg);
+            });
+
+            const tvNeck = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.05), standLegMat);
+            tvNeck.position.set(0, 0.56, 0);
+            tvStandGroup.add(tvNeck);
+            const tvFoot = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.18), standLegMat);
+            tvFoot.position.set(0, 0.529, 0.02);
+            tvStandGroup.add(tvFoot);
+
+            const tvBezelMat = new THREE.MeshStandardMaterial({ color: 0x111114, metalness: 0.6, roughness: 0.35 });
+            const tvBody = new THREE.Mesh(new THREE.BoxGeometry(0.89, 0.50, 0.04), tvBezelMat);
+            tvBody.position.set(0, 0.85, 0);
+            tvBody.castShadow = true;
+            tvStandGroup.add(tvBody);
+
+            const tvScreenMat = new THREE.MeshStandardMaterial({
+                color: 0x0a111a,
+                emissive: 0x15283d,
+                emissiveIntensity: 0.6,
+                roughness: 0.15,
+                metalness: 0.8
+            });
+            const tvScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.46), tvScreenMat);
+            tvScreen.position.set(0, 0.85, 0.022);
+            tvStandGroup.add(tvScreen);
+
+            const tvLed = new THREE.Mesh(
+                new THREE.SphereGeometry(0.006, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xff3b30 })
+            );
+            tvLed.position.set(0.39, 0.615, 0.022);
+            tvStandGroup.add(tvLed);
+
+            scene.add(tvStandGroup);
+        }
+
+        function buildYard() {
+            // 1. 사진 속 콘크리트 마당 바닥
+            const yardFloorMat = new THREE.MeshStandardMaterial({
+                map: createConcreteTexture(),
+                color: 0x9b9288,
+                roughness: 0.92
+            });
+            const yard = new THREE.Mesh(new THREE.PlaneGeometry(24, 20), yardFloorMat);
+            yard.rotation.x = -Math.PI / 2;
+            yard.position.set(0, -0.02, 11.5);
+            yard.receiveShadow = true;
+            scene.add(yard);
+            floorMeshes.push(yard);
+
+            // 클릭 이동 목표 지점 링
+            targetRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.14, 0.2, 24),
+                new THREE.MeshBasicMaterial({ color: 0xffd27d, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+            );
+            targetRing.rotation.x = -Math.PI / 2;
+            targetRing.visible = false;
+            scene.add(targetRing);
+
+            // 2. 태양광 패널 파고라 (철골 기둥 + 태양광 격자 지붕 + 스트링 라이트 + 주황색 인버터)
+            const steelMat = new THREE.MeshStandardMaterial({ color: 0x454952, metalness: 0.7, roughness: 0.4 });
+            const solarCanvas = document.createElement('canvas');
+            solarCanvas.width = 512; solarCanvas.height = 512;
+            const sCtx = solarCanvas.getContext('2d');
+            sCtx.fillStyle = '#0d1522';
+            sCtx.fillRect(0, 0, 512, 512);
+            sCtx.strokeStyle = '#9aa8ba';
+            sCtx.lineWidth = 4;
+            for (let i = 0; i <= 512; i += 64) {
+                sCtx.beginPath(); sCtx.moveTo(i, 0); sCtx.lineTo(i, 512); sCtx.stroke();
+                sCtx.beginPath(); sCtx.moveTo(0, i); sCtx.lineTo(512, i); sCtx.stroke();
+            }
+            const solarTex = new THREE.CanvasTexture(solarCanvas);
+            solarTex.wrapS = solarTex.wrapT = THREE.RepeatWrapping;
+            solarTex.repeat.set(2, 2);
+
+            const pergolaGroup = new THREE.Group();
+            pergolaGroup.position.set(0, 0, 3.6);
+
+            // 파고라 기둥 4개
+            [[-2.1, -1.6], [2.1, -1.6], [-2.1, 1.6], [2.1, 1.6]].forEach(([px, pz]) => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.5, 0.11), steelMat);
+                post.position.set(px, 1.25, pz);
+                post.castShadow = true;
+                pergolaGroup.add(post);
+            });
+
+            // 경사진 태양광 패널 지붕
+            const solarRoof = new THREE.Mesh(
+                new THREE.BoxGeometry(4.5, 0.08, 3.5),
+                new THREE.MeshStandardMaterial({ map: solarTex, metalness: 0.65, roughness: 0.25, side: THREE.DoubleSide })
+            );
+            solarRoof.position.set(0, 2.58, 0);
+            solarRoof.rotation.x = 0.08;
+            solarRoof.castShadow = true;
+            pergolaGroup.add(solarRoof);
+
+            // 기둥에 달린 주황색 태양광 인버터 박스
+            const inverter = new THREE.Mesh(
+                new THREE.BoxGeometry(0.28, 0.36, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0xe68a2e, roughness: 0.4 })
+            );
+            inverter.position.set(-2.02, 1.55, 1.55);
+            pergolaGroup.add(inverter);
+
+            // 파고라 처마 스트링 라이트
+            const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffdf9a });
+            for (let bx = -1.9; bx <= 1.9; bx += 0.63) {
+                const b = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), bulbMat);
+                b.position.set(bx, 2.42, 1.62);
+                pergolaGroup.add(b);
+                const b2 = b.clone();
+                b2.position.z = -1.62;
+                pergolaGroup.add(b2);
+            }
+
+            // 파고라 아래 천장 선풍기(실링팬)
+            const fanHub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0x1a1a1d }));
+            fanHub.position.set(0, 2.42, 0);
+            pergolaGroup.add(fanHub);
+            for (let i = 0; i < 3; i++) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.015, 0.09), new THREE.MeshStandardMaterial({ color: 0x1a1a1d }));
+                blade.position.set(Math.cos(i * 2.09) * 0.28, 2.38, Math.sin(i * 2.09) * 0.28);
+                blade.rotation.y = -i * 2.09;
+                pergolaGroup.add(blade);
+            }
+
+            scene.add(pergolaGroup);
+
+            // 3. 초록색 원목 피크닉 테이블 (창고 문 기준 오른쪽 구석, 문과 겹치지 않게 이격)
+            const picnicMat = new THREE.MeshStandardMaterial({ color: 0x265c3a, roughness: 0.8 });
+            const picnicGroup = new THREE.Group();
+            picnicGroup.position.set(-1.65, 0, 2.95);
+            picnicGroup.rotation.y = 0;
+
+            const pTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.68), picnicMat);
+            pTop.position.y = 0.72;
+            pTop.castShadow = true;
+            picnicGroup.add(pTop);
+
+            [-0.55, 0.55].forEach(bz => {
+                const bench = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.26), picnicMat);
+                bench.position.set(0, 0.43, bz);
+                bench.castShadow = true;
+                picnicGroup.add(bench);
+            });
+
+            [-0.5, 0.5].forEach(lx => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 1.1), picnicMat);
+                leg.position.set(lx, 0.36, 0);
+                picnicGroup.add(leg);
+            });
+            scene.add(picnicGroup);
+
+            // 4. 적벽돌 본채 (기와지붕 + 흰 현관문 + 계단 + 창문 + 실외기)
+            const houseGroup = new THREE.Group();
+            houseGroup.position.set(0, 0, 8.8);
+
+            const houseBrickMat = new THREE.MeshStandardMaterial({
+                map: createBrickTexture(),
+                color: 0xd9a882,
+                roughness: 0.9
+            });
+            const houseWall = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.7, 3.2), houseBrickMat);
+            houseWall.position.set(0, 1.35, 0);
+            houseWall.receiveShadow = true;
+            houseGroup.add(houseWall);
+
+            // 어두운 기와지붕
+            const roofMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.75 });
+            const roofFront = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.22, 2.4), roofMat);
+            roofFront.position.set(0, 3.25, -0.85);
+            roofFront.rotation.x = 0.48;
+            houseGroup.add(roofFront);
+            const roofBack = roofFront.clone();
+            roofBack.position.z = 0.85;
+            roofBack.rotation.x = -0.48;
+            houseGroup.add(roofBack);
+
+            // 흰색 현관문
+            const frontDoor = new THREE.Mesh(
+                new THREE.BoxGeometry(0.95, 1.95, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.5 })
+            );
+            frontDoor.position.set(-1.3, 1.35, -1.61);
+            houseGroup.add(frontDoor);
+
+            // 현관 앞 벽돌 계단 3단
+            for (let s = 0; s < 3; s++) {
+                const step = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.75, 0.14, 0.34),
+                    new THREE.MeshStandardMaterial({ color: 0x9c6548, roughness: 0.9 })
+                );
+                step.position.set(-1.3, 0.07 + s * 0.14, -2.55 + s * 0.32);
+                houseGroup.add(step);
+            }
+
+            // 계단 스테인리스 난간
+            const railMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d0, metalness: 0.85, roughness: 0.2 });
+            [-2.08, -0.52].forEach(rx => {
+                const rPost = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 8), railMat);
+                rPost.position.set(rx, 0.45, -2.5);
+                houseGroup.add(rPost);
+            });
+
+            // 현관 위 밝은 센서등
+            const porchLight = new THREE.Mesh(
+                new THREE.SphereGeometry(0.11, 10, 10),
+                new THREE.MeshBasicMaterial({ color: 0xfff5d6 })
+            );
+            porchLight.position.set(-1.9, 2.25, -1.68);
+            houseGroup.add(porchLight);
+
+            // 본채 미닫이 창문 (은은한 실내 블루빛)
+            const hWinMat = new THREE.MeshBasicMaterial({ color: 0x6ea8d6 });
+            [1.1, 3.0].forEach(wx => {
+                const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.05), hWinMat);
+                win.position.set(wx, 1.48, -1.61);
+                win.rotation.y = Math.PI;
+                houseGroup.add(win);
+            });
+
+            // 우측 벽 에어컨 실외기
+            const acUnit = new THREE.Mesh(
+                new THREE.BoxGeometry(0.7, 0.52, 0.28),
+                new THREE.MeshStandardMaterial({ color: 0xd8d6d0, roughness: 0.6 })
+            );
+            acUnit.position.set(4.1, 1.65, -1.72);
+            houseGroup.add(acUnit);
+
+            scene.add(houseGroup);
+
+            // 6. 마당 왼쪽 화단 풍경 (경계석 + 흙 + 관목 덤불 + 꽃)
+            const gardenGroup = new THREE.Group();
+            const borderStoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6762, roughness: 0.92 });
+            const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 1.0 });
+            const bushColors = [0x2d5a34, 0x3c7342, 0x4b6e35];
+            const flowerColors = [0xe86b7f, 0xf2c94c, 0xf5f5f0, 0xd47be8];
+
+            // 화단 경계석 및 흙 바닥
+            const gardenSoil = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 6.8), soilMat);
+            gardenSoil.position.set(-5.1, 0.09, 5.0);
+            gardenSoil.receiveShadow = true;
+            gardenGroup.add(gardenSoil);
+
+            const frontBorder = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 7.0), borderStoneMat);
+            frontBorder.position.set(-4.12, 0.12, 5.0);
+            gardenGroup.add(frontBorder);
+
+            [1.56, 8.44].forEach(bz => {
+                const sideBorder = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.28, 0.14), borderStoneMat);
+                sideBorder.position.set(-5.1, 0.12, bz);
+                gardenGroup.add(sideBorder);
+            });
+
+            // 관목(초록 덤불)과 작은 나무들
+            for (let i = 0; i < 16; i++) {
+                const r = 0.24 + (i % 3) * 0.08;
+                const bush = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(r, 1),
+                    new THREE.MeshStandardMaterial({ color: bushColors[i % bushColors.length], roughness: 0.9 })
+                );
+                bush.position.set(
+                    -(4.55 + (i % 2) * 0.72 + Math.sin(i * 1.7) * 0.15),
+                    0.28 + r * 0.45,
+                    1.9 + i * 0.39
+                );
+                bush.castShadow = true;
+                gardenGroup.add(bush);
+            }
+
+            // 알록달록한 꽃 송이들
+            for (let i = 0; i < 20; i++) {
+                const flower = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.055, 6, 6),
+                    new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], roughness: 0.75 })
+                );
+                flower.position.set(
+                    -(4.4 + (i % 3) * 0.48),
+                    0.34 + (i % 2) * 0.12,
+                    2.0 + i * 0.31
+                );
+                gardenGroup.add(flower);
+            }
+            scene.add(gardenGroup);
+
+            // 7. 마당 오른쪽 담장 (시멘트/황토 톤 벽 + 기둥 + 두겁대)
+            const wallGroup = new THREE.Group();
+            const plasterWallMat = new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 0.95 });
+            const capMat = new THREE.MeshStandardMaterial({ color: 0x565452, roughness: 0.9 });
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x9c8244, roughness: 0.9 });
+
+            const rightYardWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.45, 7.6), plasterWallMat);
+            rightYardWall.position.set(5.6, 0.725, 5.1);
+            rightYardWall.receiveShadow = true;
+            wallGroup.add(rightYardWall);
+
+            const rightWallCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 7.7), capMat);
+            rightWallCap.position.set(5.6, 1.5, 5.1);
+            wallGroup.add(rightWallCap);
+
+            [1.6, 4.9, 8.2].forEach(pz => {
+                const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.72, 0.48), pillarMat);
+                pillar.position.set(5.6, 0.86, pz);
+                pillar.castShadow = true;
+                wallGroup.add(pillar);
+                const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.12, 0.58), capMat);
+                pCap.position.set(5.6, 1.78, pz);
+                wallGroup.add(pCap);
+            });
+            scene.add(wallGroup);
+
+            // 마당 나무 펜스
+            const fenceMat = new THREE.MeshStandardMaterial({ color: 0x422d1f, roughness: 0.95 });
+            for (let x = -7; x <= 7; x += 0.9) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.2, 0.08), fenceMat);
+                post.position.set(x, 0.6, 8.5);
+                scene.add(post);
+            }
+            const railTop = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.08, 0.06), fenceMat);
+            railTop.position.set(0, 0.95, 8.5);
+            scene.add(railTop);
+            const railBot = railTop.clone();
+            railBot.position.y = 0.4;
+            scene.add(railBot);
+
+            // 야외 정원등
+            const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+            [-1.3, 1.3].forEach(lx => {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0x1a1a1d }));
+                pole.position.set(lx, 0.3, 2.8);
+                scene.add(pole);
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), lampMat);
+                bulb.position.set(lx, 0.63, 2.8);
+                scene.add(bulb);
+            });
+        }
+
+        function buildChiminea() {
+            const ironMat = new THREE.MeshStandardMaterial({ color: 0x232226, metalness: 0.72, roughness: 0.52 });
+            const group = new THREE.Group();
+            group.position.set(firePos.x, 0, firePos.z);
+
+            // 다리 3개
+            for (let i = 0; i < 3; i++) {
+                const angle = (i * Math.PI * 2) / 3 + Math.PI / 6;
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.08), ironMat);
+                leg.position.set(Math.cos(angle) * 0.28, 0.16, Math.sin(angle) * 0.28);
+                leg.rotation.y = -angle;
+                leg.rotation.z = 0.18;
+                group.add(leg);
+            }
+
+            // 바닥 원판
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.06, 20), ironMat);
+            base.position.y = 0.3;
+            group.add(base);
+
+            // 열린 화구 바디
+            const body = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.36, 0.62, 20, 1, true, Math.PI * 0.32, Math.PI * 1.36),
+                new THREE.MeshStandardMaterial({ color: 0x232226, metalness: 0.7, roughness: 0.55, side: THREE.DoubleSide })
+            );
+            body.position.y = 0.63;
+            group.add(body);
+
+            // 오른쪽으로 젖혀진 철망 문
+            const doorPivot = new THREE.Group();
+            doorPivot.position.set(0.28, 0.63, 0.2);
+            doorPivot.rotation.y = 1.1;
+            const meshDoor = new THREE.Mesh(
+                new THREE.BoxGeometry(0.34, 0.54, 0.02),
+                new THREE.MeshStandardMaterial({ color: 0x2c2b30, metalness: 0.7, roughness: 0.4, wireframe: true })
+            );
+            meshDoor.position.set(0.17, 0, 0);
+            doorPivot.add(meshDoor);
+            group.add(doorPivot);
+
+            // 원뿔형 후드
+            const upperCone = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.28, 0.68, 20), ironMat);
+            upperCone.position.y = 1.28;
+            group.add(upperCone);
+
+            // 수직 연통
+            const flueV = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.75, 18), ironMat);
+            flueV.position.y = 1.98;
+            group.add(flueV);
+
+            // 90도 엘보 & 뒷벽 관통 수평 연통
+            const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 14), ironMat);
+            elbow.position.y = 2.35;
+            group.add(elbow);
+
+            const flueH = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.75, 18), ironMat);
+            flueH.rotation.x = Math.PI / 2;
+            flueH.position.set(0, 2.35, -0.37);
+            group.add(flueH);
+
+            // 장작
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.95 });
+            for (let i = 0; i < 4; i++) {
+                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.34, 8), woodMat);
+                log.position.set((i - 1.5) * 0.06, 0.42, (i % 2) * 0.04);
+                log.rotation.z = (i - 1.5) * 0.35;
+                log.rotation.x = 0.25;
+                group.add(log);
+            }
+
+            // 불꽃
+            const flameColors = [0xff4500, 0xff8c00, 0xffd700];
+            for (let i = 0; i < 5; i++) {
+                const mat = new THREE.MeshBasicMaterial({ color: flameColors[i % 3], transparent: true, opacity: 0.85 });
+                const f = new THREE.Mesh(new THREE.ConeGeometry(0.07 + Math.random() * 0.04, 0.28 + Math.random() * 0.14, 7), mat);
+                f.position.set((Math.random() - 0.5) * 0.14, 0.58 + Math.random() * 0.08, (Math.random() - 0.5) * 0.1);
+                f.userData = { baseY: f.position.y, speed: 5 + Math.random() * 4, phase: Math.random() * 6.28 };
+                flames.push(f);
+                group.add(f);
+            }
+
+            // 불씨 파티클
+            const emberCount = 24;
+            const geo = new THREE.BufferGeometry();
+            emberPositions = new Float32Array(emberCount * 3);
+            for (let i = 0; i < emberCount; i++) {
+                emberPositions[i * 3] = (Math.random() - 0.5) * 0.24;
+                emberPositions[i * 3 + 1] = 0.45 + Math.random() * 0.55;
+                emberPositions[i * 3 + 2] = (Math.random() - 0.5) * 0.2;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
+            embers = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffaa44, size: 0.025, transparent: true, opacity: 0.9 }));
+            group.add(embers);
+
+            scene.add(group);
+        }
+
+        function buildFurniture() {
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x452d20, metalness: 0.55, roughness: 0.45 });
+            const rattanTex = createRattanTexture();
+            const rattanMat = new THREE.MeshStandardMaterial({ map: rattanTex, roughness: 0.88, side: THREE.DoubleSide });
+            const armWrapMat = new THREE.MeshStandardMaterial({ color: 0xa67c52, roughness: 0.85 });
+
+            // 사진 속 라탄 암체어 (좌우 배치, 의자 그림자 제거)
+            [-1.15, 1.15].forEach(cx => {
+                const chair = new THREE.Group();
+                chair.position.set(cx, 0, -0.05);
+                chair.rotation.y = cx < 0 ? 0.65 : -0.65;
+
+                // 라탄 좌판
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.035, 0.44), rattanMat);
+                seat.position.set(0, 0.44, 0.02);
+                seat.receiveShadow = true;
+                chair.add(seat);
+
+                // 라탄 좌판 앞쪽 말림 테두리
+                const seatRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 10), armWrapMat);
+                seatRoll.rotation.z = Math.PI / 2;
+                seatRoll.position.set(0, 0.438, 0.24);
+                chair.add(seatRoll);
+
+                // 라탄 등받이
+                const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.03), rattanMat);
+                back.position.set(0, 0.66, -0.2);
+                back.rotation.x = -0.18;
+                chair.add(back);
+
+                // 앞다리 2개
+                [-0.24, 0.24].forEach(side => {
+                    const frontLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.013, 0.46, 10), frameMat);
+                    frontLeg.position.set(side, 0.22, 0.24);
+                    frontLeg.rotation.z = side < 0 ? 0.06 : -0.06;
+                    frontLeg.rotation.x = -0.06;
+                    chair.add(frontLeg);
+                });
+
+                // 뒷다리 2개
+                [-0.23, 0.23].forEach(side => {
+                    const backLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.013, 0.46, 10), frameMat);
+                    backLeg.position.set(side, 0.22, -0.22);
+                    backLeg.rotation.x = 0.14;
+                    chair.add(backLeg);
+                });
+
+                // 곡선 팔걸이 파이프
+                [-0.25, 0.25].forEach(side => {
+                    const armCurve = new THREE.CatmullRomCurve3([
+                        new THREE.Vector3(side, 0.45, 0.23),
+                        new THREE.Vector3(side, 0.64, 0.18),
+                        new THREE.Vector3(side, 0.84, -0.21)
+                    ]);
+                    const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 16, 0.016, 8, false), armWrapMat);
+                    chair.add(arm);
+                });
+
+                scene.add(chair);
+            });
+
+            // 사이드 테이블 (사진 속 블랙 원형 상판 + X자 접이식 철제 다리) & 위스키 잔
+            const tableGroup = new THREE.Group();
+            tableGroup.position.set(0, 0, 0.25);
+
+            const tableTopMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, roughness: 0.45, metalness: 0.2 });
+            const tableFrameMat = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.35, metalness: 0.75 });
+
+            // 블랙 원형 상판
+            const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.025, 28), tableTopMat);
+            tableTop.position.y = 0.62;
+            tableTop.receiveShadow = true;
+            tableGroup.add(tableTop);
+
+            // X자 접이식 파이프 다리 프레임 1
+            const legCurve1 = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-0.22, 0.61, 0.14),
+                new THREE.Vector3(-0.22, 0.02, -0.18),
+                new THREE.Vector3(-0.18, 0.015, -0.2),
+                new THREE.Vector3(0.18, 0.015, -0.2),
+                new THREE.Vector3(0.22, 0.02, -0.18),
+                new THREE.Vector3(0.22, 0.61, 0.14)
+            ]);
+            const legFrame1 = new THREE.Mesh(new THREE.TubeGeometry(legCurve1, 36, 0.012, 8, false), tableFrameMat);
+            tableGroup.add(legFrame1);
+
+            // X자 접이식 파이프 다리 프레임 2
+            const legCurve2 = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-0.20, 0.61, -0.14),
+                new THREE.Vector3(-0.20, 0.02, 0.18),
+                new THREE.Vector3(-0.16, 0.015, 0.2),
+                new THREE.Vector3(0.16, 0.015, 0.2),
+                new THREE.Vector3(0.20, 0.02, 0.18),
+                new THREE.Vector3(0.20, 0.61, -0.14)
+            ]);
+            const legFrame2 = new THREE.Mesh(new THREE.TubeGeometry(legCurve2, 36, 0.012, 8, false), tableFrameMat);
+            tableGroup.add(legFrame2);
+
+            // 중앙 X 교차 연결부(힌지/볼트)
+            [-0.21, 0.21].forEach(hx => {
+                const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.04, 8), tableFrameMat);
+                hinge.rotation.z = Math.PI / 2;
+                hinge.position.set(hx, 0.32, 0.01);
+                tableGroup.add(hinge);
+            });
+
+            scene.add(tableGroup);
+
+            const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, roughness: 0.1 });
+            const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.09, 12), glassMat);
+            glass.position.set(-0.06, 0.678, 0.24);
+            scene.add(glass);
+
+            const whiskey = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.045, 12), new THREE.MeshBasicMaterial({ color: 0xc97316 }));
+            whiskey.position.set(-0.06, 0.656, 0.24);
+            scene.add(whiskey);
+
+            // 창문과 문 옆 사이 벽(앞벽 왼쪽)에 화이트 암리스 3인용 소파 추가
+            const sofaGroup = new THREE.Group();
+            sofaGroup.position.set(-1.78, 0, 1.05);
+            sofaGroup.rotation.y = Math.PI;
+
+            const sofaMat = new THREE.MeshStandardMaterial({ color: 0x7d7a74, roughness: 0.96, metalness: 0.0 });
+            const sofaBaseMat = new THREE.MeshStandardMaterial({ color: 0x5c5954, roughness: 0.98, metalness: 0.0 });
+            const sofaLegMat = new THREE.MeshStandardMaterial({ color: 0x241911, roughness: 0.7 });
+
+            const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.16, 0.72), sofaBaseMat);
+            sofaBase.position.y = 0.2;
+            sofaBase.castShadow = true;
+            sofaBase.receiveShadow = true;
+            sofaGroup.add(sofaBase);
+
+            [-0.5, 0, 0.5].forEach(sx => {
+                const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.12, 0.62), sofaMat);
+                cushion.position.set(sx, 0.34, 0.03);
+                cushion.castShadow = true;
+                cushion.receiveShadow = true;
+                sofaGroup.add(cushion);
+            });
+
+            const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.46, 0.14), sofaBaseMat);
+            sofaBack.position.set(0, 0.51, -0.29);
+            sofaBack.castShadow = true;
+            sofaGroup.add(sofaBack);
+
+            [-0.5, 0, 0.5].forEach(sx => {
+                const backCushion = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.36, 0.12), sofaMat);
+                backCushion.position.set(sx, 0.56, -0.18);
+                backCushion.rotation.x = -0.12;
+                backCushion.castShadow = true;
+                sofaGroup.add(backCushion);
+            });
+
+            [[-0.66, -0.28], [0.66, -0.28], [-0.66, 0.28], [0.66, 0.28]].forEach(([lx, lz]) => {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.12, 8), sofaLegMat);
+                leg.position.set(lx, 0.06, lz);
+                sofaGroup.add(leg);
+            });
+
+            scene.add(sofaGroup);
+
+            // 우측 벽 선반 아래쪽, 앞벽(오른쪽 끝)에서 20cm 띄워 높이 60cm 미니 냉장고 배치
+            const fridgeGroup = new THREE.Group();
+            // 오른쪽 벽(X=2.75, 내측 2.65)에 붙여 배치, 앞벽(Z=1.5, 내측 1.4)에서 20cm(0.2m) 띄움 (냉장고 폭 반경 0.23 고려 -> Z = 1.4 - 0.2 - 0.23 = 0.97)
+            fridgeGroup.position.set(2.41, 0, 0.97);
+            fridgeGroup.rotation.y = -Math.PI / 2; // 실내 중앙(-X 방향)을 바라보도록 회전
+
+            const fridgeBodyMat = new THREE.MeshStandardMaterial({
+                color: 0xe6e3dc, // 따뜻한 크림/아이보리 톤
+                roughness: 0.35,
+                metalness: 0.15
+            });
+            const fridgeTrimMat = new THREE.MeshStandardMaterial({
+                color: 0x3b3a3e,
+                roughness: 0.5,
+                metalness: 0.5
+            });
+            const fridgeHandleMat = new THREE.MeshStandardMaterial({
+                color: 0xb8bcc2,
+                roughness: 0.25,
+                metalness: 0.85
+            });
+
+            // 냉장고 받침 다리 4개 (높이 3cm)
+            [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]].forEach(([fx, fz]) => {
+                const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.02, 0.03, 10), fridgeTrimMat);
+                foot.position.set(fx, 0.015, fz);
+                fridgeGroup.add(foot);
+            });
+
+            // 냉장고 본체 (가로 46cm x 높이 57cm x 깊이 45cm -> 다리 포함 총 높이 60cm)
+            const fridgeBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.57, 0.45), fridgeBodyMat);
+            fridgeBody.position.y = 0.315;
+            fridgeBody.castShadow = true;
+            fridgeBody.receiveShadow = true;
+            fridgeGroup.add(fridgeBody);
+
+            // 앞면 도어 테두리 홈
+            const doorSeam = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.54, 0.012), fridgeTrimMat);
+            doorSeam.position.set(0, 0.315, 0.224);
+            fridgeGroup.add(doorSeam);
+
+            // 앞면 도어 패널
+            const fridgeDoor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.02), fridgeBodyMat);
+            fridgeDoor.position.set(0, 0.315, 0.232);
+            fridgeDoor.castShadow = true;
+            fridgeGroup.add(fridgeDoor);
+
+            // 메탈 손잡이 (우측 상단)
+            const handle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.15, 0.035), fridgeHandleMat);
+            handle.position.set(0.16, 0.44, 0.255);
+            fridgeGroup.add(handle);
+
+            scene.add(fridgeGroup);
+
+            // 우측 벽(X = 2.75) 전체를 가로지르는 3단 원목 벽선반 & 소품 추가
+            const shelfGroup = new THREE.Group();
+            shelfGroup.position.set(2.53, 0, 0);
+
+            const shelfWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.78 });
+            const bracketMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, metalness: 0.75, roughness: 0.35 });
+
+            // 3단 원목 선반 판 (우측 벽 전체 폭 2.76m)
+            [1.05, 1.48, 1.91].forEach(sy => {
+                const board = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 2.76), shelfWoodMat);
+                board.position.y = sy;
+                board.castShadow = true;
+                board.receiveShadow = true;
+                shelfGroup.add(board);
+
+                // 벽 전체 균등 간격 철제 브래킷 지지대
+                [-1.2, -0.4, 0.4, 1.2].forEach(bz => {
+                    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, 0.03), bracketMat);
+                    bracket.position.set(0.01, sy - 0.03, bz);
+                    shelfGroup.add(bracket);
+                });
+            });
+
+            // 선반 수직 철제 프레임 4개
+            [-1.2, -0.4, 0.4, 1.2].forEach(bz => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.15, 0.03), bracketMat);
+                post.position.set(0.11, 1.42, bz);
+                shelfGroup.add(post);
+            });
+
+            // 선반 위 술병 4개
+            const bottleColors = [0x2d5a27, 0x8b4513, 0x1e3a5f, 0x6b2d2d];
+            bottleColors.forEach((col, i) => {
+                const bMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.2, metalness: 0.15 });
+                const bx = -0.02;
+                const bz = -0.36 + i * 0.2;
+                const by = i < 2 ? 1.50 : 1.07;
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.18, 10), bMat);
+                body.position.set(bx, by + 0.09, bz);
+                shelfGroup.add(body);
+                const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.09, 8), bMat);
+                neck.position.set(bx, by + 0.22, bz);
+                shelfGroup.add(neck);
+            });
+
+            // 선반 위 위스키 잔 2개
+            const shelfGlassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, roughness: 0.1 });
+            [0.24, 0.36].forEach(gz => {
+                const sGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.075, 10), shelfGlassMat);
+                sGlass.position.set(-0.02, 1.535, gz);
+                shelfGroup.add(sGlass);
+            });
+
+            // 맨 위 선반 작은 화분 소품
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.09, 10), new THREE.MeshStandardMaterial({ color: 0xb56547, roughness: 0.85 }));
+            pot.position.set(-0.01, 1.97, 0.32);
+            shelfGroup.add(pot);
+            const plant = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07, 0), new THREE.MeshStandardMaterial({ color: 0x3b7a45, roughness: 0.9 }));
+            plant.position.set(-0.01, 2.06, 0.32);
+            shelfGroup.add(plant);
+
+            scene.add(shelfGroup);
+        }
+
+        function buildStringLights() {
+            stringLightGroup = new THREE.Group();
+            stringLightGroup.position.set(0, 3.0, 0);
+
+            const whiteBodyMat = new THREE.MeshStandardMaterial({
+                color: 0xe6e4df,
+                roughness: 0.45,
+                metalness: 0.08
+            });
+
+            // 1. 천장 밀착 원통형 모터 하우징 (화이트)
+            const housing = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 0.18, 28),
+                whiteBodyMat
+            );
+            housing.position.y = -0.09;
+            stringLightGroup.add(housing);
+
+            // 2. 회전하는 3엽 실링팬 날개 그룹
+            ceilingFanBlades = new THREE.Group();
+            ceilingFanBlades.position.y = -0.17;
+
+            // 유선형 날개 모양 (사진 속 3엽 곡선 실루엣)
+            const bladeShape = new THREE.Shape();
+            bladeShape.moveTo(0, -0.035);
+            bladeShape.bezierCurveTo(0.18, -0.065, 0.42, -0.09, 0.56, -0.03);
+            bladeShape.quadraticCurveTo(0.62, 0, 0.56, 0.035);
+            bladeShape.bezierCurveTo(0.40, 0.08, 0.18, 0.055, 0, 0.035);
+            bladeShape.closePath();
+
+            const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+                depth: 0.012,
+                bevelEnabled: true,
+                bevelThickness: 0.004,
+                bevelSize: 0.004,
+                bevelSegments: 2
+            });
+            bladeGeo.rotateX(Math.PI / 2);
+
+            for (let i = 0; i < 3; i++) {
+                const bladePivot = new THREE.Group();
+                bladePivot.rotation.y = (i * Math.PI * 2) / 3;
+                const blade = new THREE.Mesh(bladeGeo, whiteBodyMat);
+                blade.position.set(0.08, 0.006, 0);
+                blade.rotation.x = 0.16; // 공기 흐름용 살짝 기울어진 각도
+                bladePivot.add(blade);
+                ceilingFanBlades.add(bladePivot);
+            }
+            stringLightGroup.add(ceilingFanBlades);
+
+            // 3. 하단 원형 LED 디퓨저 (중앙 조명부)
+            pendantBulbMat = new THREE.MeshBasicMaterial({ color: 0xfff5dc });
+            const diffuserRing = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.135, 0.135, 0.04, 28),
+                whiteBodyMat
+            );
+            diffuserRing.position.y = -0.21;
+            stringLightGroup.add(diffuserRing);
+
+            const diffuser = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.125, 0.12, 0.025, 28),
+                pendantBulbMat
+            );
+            diffuser.position.y = -0.232;
+            stringLightGroup.add(diffuser);
+
+            // 4. 실링팬 LED 포인트 라이트
+            pendantLight = new THREE.PointLight(0xffe8c2, 1.15, 11, 1.45);
+            pendantLight.position.set(0, -0.35, 0);
+            stringLightGroup.add(pendantLight);
+
+            scene.add(stringLightGroup);
+        }
+
+        function toggleDoor() {
+            isDoorOpen = !isDoorOpen;
+            doorAngleTarget = isDoorOpen ? 1.65 : 0;
+        }
+
+        function setupEvents() {
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            window.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = true; });
+            window.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.code)) keys[e.code] = false; });
+
+            document.querySelectorAll('.move-btn').forEach(btn => {
+                const code = btn.dataset.key;
+                const setOn = (e) => { e.preventDefault(); keys[code] = true; };
+                const setOff = () => { keys[code] = false; };
+                btn.addEventListener('mousedown', setOn);
+                btn.addEventListener('mouseup', setOff);
+                btn.addEventListener('mouseleave', setOff);
+                btn.addEventListener('touchstart', setOn, { passive: false });
+                btn.addEventListener('touchend', setOff);
+            });
+
+            const onPointerDown = (x, y) => {
+                isDragging = true;
+                pointerDownPos = { x, y };
+                lastPointerPos = { x, y };
+            };
+            const onPointerMove = (x, y) => {
+                if (!isDragging) return;
+                yaw -= (x - lastPointerPos.x) * 0.005;
+                pitch = Math.max(-0.85, Math.min(0.85, pitch - (y - lastPointerPos.y) * 0.005));
+                lastPointerPos = { x, y };
+            };
+            const onPointerUp = (x, y) => {
+                isDragging = false;
+                if (Math.hypot(x - pointerDownPos.x, y - pointerDownPos.y) < 8) {
+                    mouse.x = (x / window.innerWidth) * 2 - 1;
+                    mouse.y = -(y / window.innerHeight) * 2 + 1;
+                    raycaster.setFromCamera(mouse, camera);
+                    if (raycaster.intersectObjects(doorMeshes).length > 0) {
+                        toggleDoor();
+                    } else {
+                        const floorHits = raycaster.intersectObjects(floorMeshes);
+                        if (floorHits.length > 0) {
+                            const pt = floorHits[0].point;
+                            const tx = Math.max(-2.35, Math.min(2.35, pt.x));
+                            const maxZ = isDoorOpen && Math.abs(tx) < 0.72 ? 5.5 : 1.15;
+                            const tz = Math.max(-0.55, Math.min(maxZ, pt.z));
+                            moveTarget = new THREE.Vector3(tx, camera.position.y, tz);
+                            targetRing.position.set(tx, pt.y + 0.03, tz);
+                            targetRing.visible = true;
+                        }
+                    }
+                }
+            };
+
+            const dom = renderer.domElement;
+            dom.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', (e) => onPointerUp(e.clientX, e.clientY));
+
+            dom.addEventListener('touchstart', (e) => {
+                const t = e.touches[0];
+                onPointerDown(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                const t = e.touches[0];
+                onPointerMove(t.clientX, t.clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', (e) => {
+                const t = e.changedTouches[0];
+                onPointerUp(t.clientX, t.clientY);
+            });
+
+            document.getElementById('btn-toggle-lights').addEventListener('click', () => {
+                lightsOn = !lightsOn;
+                pendantLight.visible = lightsOn;
+                pendantBulbMat.color.setHex(lightsOn ? 0xfff0cc : 0x3b3a38);
+                ambientLight.intensity = lightsOn ? (isDay ? 0.9 : 0.8) : (isDay ? 0.65 : 0.25);
+            });
+            document.getElementById('btn-toggle-time').addEventListener('click', (e) => {
+                isDay = !isDay;
+                if (isDay) {
+                    scene.background.setHex(0x87b5e6);
+                    scene.fog.color.setHex(0x87b5e6);
+                    scene.fog.density = 0.015;
+                    moonLight.color.setHex(0xfff4d6);
+                    moonLight.intensity = 0.85;
+                    ambientLight.color.setHex(0xffffff);
+                    ambientLight.intensity = lightsOn ? 0.9 : 0.65;
+                    winGlassMat.color.setHex(0x9ec9f5);
+                    fireLight.intensity = 0;
+                    flames.forEach(f => f.visible = false);
+                    embers.visible = false;
+                    e.currentTarget.textContent = '☀️ 낮';
+                } else {
+                    scene.background.setHex(0x0c0b0e);
+                    scene.fog.color.setHex(0x0c0b0e);
+                    scene.fog.density = 0.042;
+                    moonLight.color.setHex(0x5b7bb5);
+                    moonLight.intensity = 0.45;
+                    ambientLight.color.setHex(0x2e2a38);
+                    ambientLight.intensity = lightsOn ? 0.8 : 0.25;
+                    winGlassMat.color.setHex(0x162238);
+                    flames.forEach(f => f.visible = true);
+                    embers.visible = true;
+                    e.currentTarget.textContent = '🌙 밤';
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = performance.now() * 0.001;
+
+            // 시점 적용
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = yaw;
+            camera.rotation.x = pitch;
+
+            // 이동 처리
+            const speed = 0.05;
+            const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+            const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+            const nextPos = camera.position.clone();
+            const isManualMoving = keys.KeyW || keys.ArrowUp || keys.KeyS || keys.ArrowDown || keys.KeyD || keys.ArrowRight || keys.KeyA || keys.ArrowLeft;
+
+            if (isManualMoving) {
+                moveTarget = null;
+                targetRing.visible = false;
+                if (keys.KeyW || keys.ArrowUp) nextPos.addScaledVector(forward, speed);
+                if (keys.KeyS || keys.ArrowDown) nextPos.addScaledVector(forward, -speed);
+                if (keys.KeyD || keys.ArrowRight) nextPos.addScaledVector(right, speed);
+                if (keys.KeyA || keys.ArrowLeft) nextPos.addScaledVector(right, -speed);
+            } else if (moveTarget) {
+                const dir = moveTarget.clone().sub(nextPos);
+                dir.y = 0;
+                const dist = dir.length();
+                if (dist > 0.06) {
+                    dir.normalize();
+                    nextPos.addScaledVector(dir, Math.min(speed * 1.4, dist));
+                } else {
+                    moveTarget = null;
+                    targetRing.visible = false;
+                }
+            }
+
+            // 벽 및 닫힌 문 충돌 제한
+            nextPos.x = Math.max(-2.35, Math.min(2.35, nextPos.x));
+            const maxZ = isDoorOpen && Math.abs(nextPos.x) < 0.72 ? 5.5 : 1.15;
+            nextPos.z = Math.max(-0.55, Math.min(maxZ, nextPos.z));
+            camera.position.copy(nextPos);
+
+            // 문 부드러운 개폐 (양쪽 문 모두 작동)
+            leftDoorPivot.rotation.y += (-doorAngleTarget - leftDoorPivot.rotation.y) * 0.1;
+            rightDoorPivot.rotation.y += (doorAngleTarget - rightDoorPivot.rotation.y) * 0.1;
+
+            // 천장 실링팬 날개 부드러운 회전
+            if (ceilingFanBlades) {
+                ceilingFanBlades.rotation.y -= 0.035;
+            }
+
+            // 불꽃 일렁임 (밤에만 켜짐)
+            if (!isDay) {
+                fireLight.intensity = 3.0 + Math.sin(t * 9) * 0.4 + Math.cos(t * 15) * 0.25;
+                flames.forEach(f => {
+                    f.scale.y = 0.85 + Math.sin(t * f.userData.speed + f.userData.phase) * 0.28;
+                    f.position.y = f.userData.baseY + Math.cos(t * f.userData.speed) * 0.025;
+                });
+
+                // 불씨 상승
+                for (let i = 0; i < emberPositions.length / 3; i++) {
+                    emberPositions[i * 3 + 1] += 0.008;
+                    if (emberPositions[i * 3 + 1] > 1.15) emberPositions[i * 3 + 1] = 0.45;
+                }
+                embers.geometry.attributes.position.needsUpdate = true;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
