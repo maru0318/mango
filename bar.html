@@ -33,14 +33,11 @@
     <div id="canvas-container"></div>
 
     <!-- 상단 UI -->
-    <div class="fixed top-4 left-4 right-4 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
-        <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto shadow-lg">
-            <h1 class="text-sm sm:text-base font-bold text-amber-300 flex items-center gap-2">
-                <span>🔥</span> 창고 불멍 아지트
-            </h1>
-        </div>
-
+    <div class="fixed top-4 left-4 right-4 flex flex-wrap items-start justify-end gap-2 pointer-events-none z-10">
         <div class="flex flex-wrap gap-2 pointer-events-auto">
+            <button id="btn-go-inside" class="glass-panel hover:bg-amber-900/40 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 transition shadow-lg">
+                🔥 창고 안
+            </button>
             <button id="btn-toggle-door" class="glass-panel hover:bg-amber-900/40 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 transition shadow-lg">
                 🚪 문 닫기
             </button>
@@ -66,6 +63,7 @@
         let scene, camera, renderer;
         let fireLight, ambientLight, stringLightGroup, moonLight, winGlassMat;
         let pendantLight, pendantBulbMat, ceilingFanBlades;
+        let sunGroup, cloudGroup;
         let lightsOn = true;
         let isDay = true;
 
@@ -89,8 +87,8 @@
         let emberPositions;
 
         // 카메라 시점 및 입력 제어 변수
-        let yaw = 0;
-        let pitch = 0;
+        let yaw = 0.56;
+        let pitch = 0.04;
         let isDragging = false;
         let pointerDownPos = { x: 0, y: 0 };
         let lastPointerPos = { x: 0, y: 0 };
@@ -108,12 +106,10 @@
             c.height = 512;
             const ctx = c.getContext('2d');
 
-            // 1. 상단 벽면: 따뜻한 아이보리/크림색 도장 (전체 높이의 65%)
             const splitY = 332;
             ctx.fillStyle = '#f3ebd8';
             ctx.fillRect(0, 0, 512, splitY);
 
-            // 2. 하단 웨인스코팅: 세로형 우드 루버(템바보드) (전체 높이의 35%)
             const slats = 16;
             const sw = 512 / slats;
             for (let i = 0; i < slats; i++) {
@@ -128,7 +124,6 @@
                 ctx.fillRect(x, splitY, sw, 512 - splitY);
             }
 
-            // 3. 상·하단 경계 우드 몰딩 (허리 몰딩)
             const moldGrad = ctx.createLinearGradient(0, splitY - 10, 0, splitY + 10);
             moldGrad.addColorStop(0, '#b28157');
             moldGrad.addColorStop(0.4, '#8a5d38');
@@ -136,7 +131,6 @@
             ctx.fillStyle = moldGrad;
             ctx.fillRect(0, splitY - 8, 512, 16);
 
-            // 4. 바닥 걸레받이 (다크 우드)
             ctx.fillStyle = '#4a311e';
             ctx.fillRect(0, 492, 512, 20);
 
@@ -223,7 +217,7 @@
             return tex;
         }
 
-        // 전통 기와 텍스처 생성 (세로 기와 골과 음영)
+        // 전통 기와 텍스처 생성
         function createTileTexture(repeatX = 8, repeatY = 2) {
             const tileCanvas = document.createElement('canvas');
             tileCanvas.width = 512;
@@ -253,13 +247,53 @@
             return tileTex;
         }
 
+        // 따뜻한 원목 판넬(우드 플랭크) 천장 텍스처 생성
+        function createWoodCeilingTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            const planks = 8;
+            const ph = 512 / planks;
+            for (let i = 0; i < planks; i++) {
+                const y = i * ph;
+                const tone = 110 + Math.floor((i % 3) * 14);
+                const grad = ctx.createLinearGradient(0, y, 0, y + ph);
+                grad.addColorStop(0, `rgb(${tone - 22}, ${tone - 52}, ${tone - 72})`);
+                grad.addColorStop(0.15, `rgb(${tone + 14}, ${tone - 22}, ${tone - 48})`);
+                grad.addColorStop(0.85, `rgb(${tone}, ${tone - 32}, ${tone - 58})`);
+                grad.addColorStop(1, `rgb(${tone - 32}, ${tone - 60}, ${tone - 78})`);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, y, 512, ph);
+
+                ctx.strokeStyle = 'rgba(55, 32, 16, 0.16)';
+                ctx.lineWidth = 2;
+                for (let g = 0; g < 6; g++) {
+                    const gy = y + 6 + g * (ph / 6);
+                    ctx.beginPath();
+                    ctx.moveTo(0, gy);
+                    ctx.bezierCurveTo(170, gy + (g % 2 === 0 ? 4 : -4), 340, gy + (g % 2 === 0 ? -3 : 3), 512, gy);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = 'rgba(38, 22, 12, 0.72)';
+                ctx.fillRect(0, y + ph - 3, 512, 3);
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            return tex;
+        }
+
         function init() {
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x87b5e6);
             scene.fog = new THREE.FogExp2(0x87b5e6, 0.015);
 
             camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
-            camera.position.set(0, 1.45, 4.0);
+            camera.position.set(1.85, 1.45, 5.85);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -269,6 +303,7 @@
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
             setupLights();
+            buildSkyElements();
             buildWarehouse();
             buildYard();
             buildChiminea();
@@ -300,11 +335,126 @@
             scene.add(moonLight);
         }
 
+        // 화단 방향(-X, 남향) 하늘에 해, 구름, 완만한 언덕 추가
+        function buildSkyElements() {
+            sunGroup = new THREE.Group();
+            sunGroup.position.set(-28, 16, 4.0);
+
+            const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff5c0 });
+            const sunSphere = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 24), sunMat);
+            sunGroup.add(sunSphere);
+
+            const glowCanvas = document.createElement('canvas');
+            glowCanvas.width = 256;
+            glowCanvas.height = 256;
+            const gCtx = glowCanvas.getContext('2d');
+            const grad = gCtx.createRadialGradient(128, 128, 18, 128, 128, 128);
+            grad.addColorStop(0, 'rgba(255, 245, 190, 0.95)');
+            grad.addColorStop(0.35, 'rgba(255, 220, 120, 0.45)');
+            grad.addColorStop(1, 'rgba(255, 220, 120, 0)');
+            gCtx.fillStyle = grad;
+            gCtx.fillRect(0, 0, 256, 256);
+
+            const glowTex = new THREE.CanvasTexture(glowCanvas);
+            const glowMat = new THREE.SpriteMaterial({
+                map: glowTex,
+                transparent: true,
+                depthWrite: false
+            });
+            const glowSprite = new THREE.Sprite(glowMat);
+            glowSprite.scale.set(14, 14, 1);
+            sunGroup.add(glowSprite);
+
+            scene.add(sunGroup);
+
+            cloudGroup = new THREE.Group();
+            const cloudMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                emissive: 0xdceeff,
+                emissiveIntensity: 0.35,
+                roughness: 0.95,
+                metalness: 0.0
+            });
+
+            const cloudSpecs = [
+                { x: -24, y: 12.5, z: -6, s: 1.3 },
+                { x: -26, y: 14.5, z: 12, s: 1.5 },
+                { x: -20, y: 10.5, z: 2, s: 1.0 },
+                { x: -22, y: 13.0, z: 20, s: 1.2 },
+                { x: -25, y: 11.5, z: -15, s: 1.1 }
+            ];
+
+            cloudSpecs.forEach((spec, idx) => {
+                const singleCloud = new THREE.Group();
+                singleCloud.position.set(spec.x, spec.y, spec.z);
+                singleCloud.userData = { baseZ: spec.z, speed: 0.18 + (idx % 3) * 0.08 };
+
+                const puffs = [
+                    [0, 0, 0, 1.5],
+                    [-1.3, -0.25, 0.2, 1.1],
+                    [1.35, -0.2, -0.15, 1.15],
+                    [-0.6, 0.45, -0.2, 1.05],
+                    [0.65, 0.35, 0.25, 0.95]
+                ];
+                puffs.forEach(([px, py, pz, pr]) => {
+                    const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 12, 12), cloudMat);
+                    puff.position.set(px, py, pz);
+                    puff.scale.set(1.25, 0.72, 0.95);
+                    singleCloud.add(puff);
+                });
+
+                singleCloud.scale.setScalar(spec.s);
+                cloudGroup.add(singleCloud);
+            });
+
+            scene.add(cloudGroup);
+
+            const hillGroup = new THREE.Group();
+            const nearHillMat = new THREE.MeshStandardMaterial({ color: 0x5d8242, roughness: 0.95 });
+            const farHillMat = new THREE.MeshStandardMaterial({ color: 0x4b6e49, roughness: 0.96 });
+            const hillTreeMat = new THREE.MeshStandardMaterial({ color: 0x2f5433, roughness: 0.92 });
+
+            const nearHills = [
+                { x: -16.5, z: -2.0, r: 9.5, sx: 0.75, sy: 0.34, sz: 1.35 },
+                { x: -15.5, z: 9.0,  r: 8.8, sx: 0.78, sy: 0.32, sz: 1.45 },
+                { x: -17.0, z: 19.0, r: 9.2, sx: 0.80, sy: 0.36, sz: 1.30 }
+            ];
+            nearHills.forEach(h => {
+                const hill = new THREE.Mesh(new THREE.SphereGeometry(h.r, 20, 14), nearHillMat);
+                hill.position.set(h.x, -0.4, h.z);
+                hill.scale.set(h.sx, h.sy, h.sz);
+                hill.receiveShadow = true;
+                hillGroup.add(hill);
+            });
+
+            const farHills = [
+                { x: -24.5, z: -6.0, r: 12.0, sx: 0.80, sy: 0.48, sz: 1.35 },
+                { x: -25.0, z: 6.5,  r: 13.5, sx: 0.85, sy: 0.54, sz: 1.55 },
+                { x: -23.5, z: 18.5, r: 11.5, sx: 0.78, sy: 0.45, sz: 1.35 }
+            ];
+            farHills.forEach(h => {
+                const hill = new THREE.Mesh(new THREE.SphereGeometry(h.r, 20, 14), farHillMat);
+                hill.position.set(h.x, -0.8, h.z);
+                hill.scale.set(h.sx, h.sy, h.sz);
+                hillGroup.add(hill);
+            });
+
+            for (let i = 0; i < 14; i++) {
+                const tz = -5 + i * 2.1;
+                const tx = -15.2 - (i % 3) * 1.4;
+                const th = 0.8 + (i % 3) * 0.25;
+                const tree = new THREE.Mesh(new THREE.ConeGeometry(0.65, th * 2.2, 7), hillTreeMat);
+                tree.position.set(tx, 2.2 + (i % 2) * 0.45, tz);
+                hillGroup.add(tree);
+            }
+
+            scene.add(hillGroup);
+        }
+
         function buildWarehouse() {
             const wallTex = createCozyWallTexture();
             const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
             const floorMat = new THREE.MeshStandardMaterial({ map: createConcreteTexture(), roughness: 0.88, metalness: 0.1 });
-            const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x1d1c20, roughness: 0.9 });
             const doorWoodMat = new THREE.MeshStandardMaterial({ color: 0x6b442a, roughness: 0.72, metalness: 0.05 });
             const doorPanelMat = new THREE.MeshStandardMaterial({ color: 0x563520, roughness: 0.8, metalness: 0.05 });
             const doorGlassMat = new THREE.MeshStandardMaterial({
@@ -323,11 +473,26 @@
             scene.add(floor);
             floorMeshes.push(floor);
 
-            // 천장
-            const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 3.0), ceilingMat);
+            // 천장 (따뜻한 원목 판넬 + 노출 서까래)
+            const woodCeilingMat = new THREE.MeshStandardMaterial({
+                map: createWoodCeilingTexture(),
+                roughness: 0.78,
+                metalness: 0.05
+            });
+            const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 3.0), woodCeilingMat);
             ceiling.position.y = 3.0;
             ceiling.rotation.x = Math.PI / 2;
+            ceiling.receiveShadow = true;
             scene.add(ceiling);
+
+            const beamMat = new THREE.MeshStandardMaterial({ color: 0x3e2718, roughness: 0.85 });
+            [-2.0, -1.0, 0.0, 1.0, 2.0].forEach(bx => {
+                const beam = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 2.98), beamMat);
+                beam.position.set(bx, 2.93, 0);
+                beam.castShadow = true;
+                beam.receiveShadow = true;
+                scene.add(beam);
+            });
 
             // 뒷벽 (Z = -1.5)
             const backWall = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.0, 0.2), wallMat);
@@ -360,26 +525,22 @@
             frontTop.position.set(0, 2.55, 1.5);
             scene.add(frontTop);
 
-            // 원목 프렌치 양문형 도어 제작 헬퍼
             function createStyledDoorLeaf(sideSign) {
                 const group = new THREE.Group();
                 const cx = sideSign * 0.25;
 
-                // 기본 문짝 프레임 (두께 0.06m, 폭 0.50m, 높이 2.10m - 닫혔을 때 문틈 없이 밀착)
                 const mainPanel = new THREE.Mesh(new THREE.BoxGeometry(0.50, 2.10, 0.06), doorWoodMat);
                 mainPanel.position.set(cx, 1.05, 0);
                 mainPanel.castShadow = true;
                 mainPanel.receiveShadow = true;
                 group.add(mainPanel);
 
-                // 하단 입체 웨인스코팅 패널 (안팎)
                 [-0.032, 0.032].forEach(zOff => {
                     const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.74, 0.015), doorPanelMat);
                     lowerPanel.position.set(cx, 0.56, zOff);
                     group.add(lowerPanel);
                 });
 
-                // 상단 유리창 + 격자 창살 (안팎)
                 [-0.033, 0.033].forEach(zOff => {
                     const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.80), doorGlassMat);
                     glass.position.set(cx, 1.50, zOff);
@@ -394,7 +555,6 @@
                     group.add(midH);
                 });
 
-                // 골드 황동 손잡이 (안팎)
                 const handleMat = new THREE.MeshStandardMaterial({ color: 0xd4b06a, metalness: 0.88, roughness: 0.22 });
                 const hIn = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.22, 0.07), handleMat);
                 hIn.position.set(sideSign * 0.42, 1.0, -0.05);
@@ -406,7 +566,6 @@
                 return { group, clickable: [mainPanel, hIn, hOut] };
             }
 
-            // 왼쪽 문 피벗 (경첩 위치: X = -0.5, Z = 1.5)
             leftDoorPivot = new THREE.Group();
             leftDoorPivot.position.set(-0.5, 0, 1.5);
             const leftLeaf = createStyledDoorLeaf(1);
@@ -414,7 +573,6 @@
             leftDoorPivot.rotation.y = -1.65;
             scene.add(leftDoorPivot);
 
-            // 오른쪽 문 피벗 (경첩 위치: X = 0.5, Z = 1.5)
             rightDoorPivot = new THREE.Group();
             rightDoorPivot.position.set(0.5, 0, 1.5);
             const rightLeaf = createStyledDoorLeaf(-1);
@@ -424,7 +582,7 @@
 
             doorMeshes = [...leftLeaf.clickable, ...rightLeaf.clickable];
 
-            // 왼쪽 벽 창문 (아늑한 우드 패널 벽면에 어울리는 따뜻한 원목 프레임 & 격자 창살)
+            // 왼쪽 벽 창문
             const windowFrameMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.78, metalness: 0.05 });
             winGlassMat = new THREE.MeshBasicMaterial({ color: 0x9ec9f5 });
             const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.1), winGlassMat);
@@ -432,7 +590,6 @@
             winGlass.rotation.y = Math.PI / 2;
             scene.add(winGlass);
 
-            // 원목 외곽 프레임 (벽면 X = -2.65에 밀착)
             const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 1.48), windowFrameMat);
             frameTop.position.set(-2.63, 2.11, 0);
             scene.add(frameTop);
@@ -449,7 +606,6 @@
             frameRight.position.z = 0.705;
             scene.add(frameRight);
 
-            // 중앙 세로·가로 원목 격자 창살
             const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.1, 0.04), windowFrameMat);
             mullionV.position.set(-2.635, 1.55, 0);
             scene.add(mullionV);
@@ -458,7 +614,7 @@
             mullionH.position.set(-2.635, 1.55, 0);
             scene.add(mullionH);
 
-            // 창고 전통 기와 맞배지붕 (가로 5.5m x 세로 3.0m x 높이 3.0m에 맞춤)
+            // 창고 전통 기와 맞배지붕
             const whRoofGroup = new THREE.Group();
             const whRoofMat = new THREE.MeshStandardMaterial({
                 map: createTileTexture(5, 2),
@@ -467,9 +623,8 @@
                 metalness: 0.12
             });
             const whRidgeMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.65, metalness: 0.15 });
-            const whFasciaMat = new THREE.MeshStandardMaterial({ color: 0x3a261a, roughness: 0.85 });
+            const whFasciaMat = new THREE.MeshStandardMaterial({ color: 0x3a261a, roughness: 0.85, side: THREE.DoubleSide });
 
-            // 앞/뒤 기와 지붕 면 (용마루가 솟아오른 맞배지붕)
             const whRoofFront = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.2, 2.35), whRoofMat);
             whRoofFront.position.set(0, 3.45, 0.92);
             whRoofFront.rotation.x = 0.44;
@@ -482,13 +637,11 @@
             whRoofBack.rotation.x = -0.44;
             whRoofGroup.add(whRoofBack);
 
-            // 중앙 용마루
             const whRidge = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.24, 0.32), whRidgeMat);
             whRidge.position.set(0, 3.98, 0);
             whRidge.castShadow = true;
             whRoofGroup.add(whRidge);
 
-            // 양쪽 측면 삼각형 박공(합각벽)
             const whGableShape = new THREE.Shape();
             whGableShape.moveTo(-1.55, 0);
             whGableShape.lineTo(1.55, 0);
@@ -502,7 +655,6 @@
                 whRoofGroup.add(gable);
             });
 
-            // 앞/뒤 처마 끝 기와 막새(수막새) 장식
             for (let x = -3.0; x <= 3.0; x += 0.34) {
                 const eaveCapF = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 10), whRidgeMat);
                 eaveCapF.rotation.x = Math.PI / 2;
@@ -515,7 +667,7 @@
             }
             scene.add(whRoofGroup);
 
-            // 창문을 바라봤을 때 오른쪽 구석(-2.22, -1.05)에 TV 다이(거실장) & 40인치 TV 배치
+            // TV 다이 & TV
             const tvStandGroup = new THREE.Group();
             tvStandGroup.position.set(-2.22, 0, -1.05);
             tvStandGroup.rotation.y = Math.PI / 4;
@@ -570,6 +722,127 @@
             tvStandGroup.add(tvLed);
 
             scene.add(tvStandGroup);
+
+            // 창고 뒷벽 고흐 '별이 빛나는 밤' 액자
+            const starryCanvas = document.createElement('canvas');
+            starryCanvas.width = 512;
+            starryCanvas.height = 384;
+            const stCtx = starryCanvas.getContext('2d');
+
+            const skyGrad = stCtx.createLinearGradient(0, 0, 0, 384);
+            skyGrad.addColorStop(0, '#0c1c42');
+            skyGrad.addColorStop(0.55, '#1d4685');
+            skyGrad.addColorStop(1, '#4c7fb8');
+            stCtx.fillStyle = skyGrad;
+            stCtx.fillRect(0, 0, 512, 384);
+
+            const swirls = [
+                { cx: 190, cy: 135, r: 90, col: 'rgba(130, 175, 225, 0.45)' },
+                { cx: 295, cy: 115, r: 72, col: 'rgba(170, 205, 240, 0.40)' },
+                { cx: 130, cy: 165, r: 60, col: 'rgba(100, 150, 210, 0.38)' }
+            ];
+            swirls.forEach(sw => {
+                for (let a = 0; a < 28; a++) {
+                    const radius = 14 + a * (sw.r / 28);
+                    const start = a * 0.45;
+                    stCtx.beginPath();
+                    stCtx.arc(sw.cx, sw.cy, radius, start, start + 1.35);
+                    stCtx.strokeStyle = sw.col;
+                    stCtx.lineWidth = 4.5;
+                    stCtx.stroke();
+                }
+            });
+
+            const stars = [
+                [85, 62, 16], [165, 48, 11], [245, 58, 12], [350, 72, 14],
+                [140, 120, 10], [275, 160, 11], [385, 130, 13], [55, 135, 9]
+            ];
+            stars.forEach(([sx, sy, sr]) => {
+                const sg = stCtx.createRadialGradient(sx, sy, 2, sx, sy, sr * 1.9);
+                sg.addColorStop(0, '#fff7b0');
+                sg.addColorStop(0.45, 'rgba(245, 208, 70, 0.65)');
+                sg.addColorStop(1, 'rgba(245, 208, 70, 0)');
+                stCtx.fillStyle = sg;
+                stCtx.beginPath();
+                stCtx.arc(sx, sy, sr * 1.9, 0, Math.PI * 2);
+                stCtx.fill();
+            });
+
+            const moonX = 445, moonY = 72;
+            const mg = stCtx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 54);
+            mg.addColorStop(0, '#ffe873');
+            mg.addColorStop(0.5, 'rgba(245, 195, 55, 0.45)');
+            mg.addColorStop(1, 'rgba(245, 195, 55, 0)');
+            stCtx.fillStyle = mg;
+            stCtx.beginPath();
+            stCtx.arc(moonX, moonY, 54, 0, Math.PI * 2);
+            stCtx.fill();
+
+            stCtx.fillStyle = '#ffda47';
+            stCtx.beginPath();
+            stCtx.arc(moonX, moonY, 26, 0, Math.PI * 2);
+            stCtx.fill();
+            stCtx.fillStyle = '#193b75';
+            stCtx.beginPath();
+            stCtx.arc(moonX - 10, moonY - 5, 21, 0, Math.PI * 2);
+            stCtx.fill();
+
+            stCtx.fillStyle = '#182b4d';
+            stCtx.beginPath();
+            stCtx.moveTo(0, 290);
+            stCtx.bezierCurveTo(130, 235, 280, 295, 512, 245);
+            stCtx.lineTo(512, 384);
+            stCtx.lineTo(0, 384);
+            stCtx.closePath();
+            stCtx.fill();
+
+            stCtx.fillStyle = '#141d2e';
+            stCtx.fillRect(0, 320, 512, 64);
+            for (let x = 110; x < 470; x += 38) {
+                const h = 24 + (x % 3) * 10;
+                stCtx.fillStyle = '#1f2b40';
+                stCtx.fillRect(x, 325 - h, 28, h);
+                stCtx.fillStyle = '#f2cf5b';
+                stCtx.fillRect(x + 8, 331 - h, 5, 7);
+            }
+            stCtx.fillStyle = '#141d2e';
+            stCtx.beginPath();
+            stCtx.moveTo(265, 315);
+            stCtx.lineTo(277, 195);
+            stCtx.lineTo(289, 315);
+            stCtx.closePath();
+            stCtx.fill();
+
+            stCtx.fillStyle = '#0e1714';
+            stCtx.beginPath();
+            stCtx.moveTo(45, 384);
+            stCtx.quadraticCurveTo(32, 215, 72, 95);
+            stCtx.quadraticCurveTo(88, 175, 118, 384);
+            stCtx.closePath();
+            stCtx.fill();
+
+            const starryTex = new THREE.CanvasTexture(starryCanvas);
+            const frameGroup = new THREE.Group();
+            frameGroup.position.set(1.45, 1.78, -1.39);
+
+            const outerFrameMat = new THREE.MeshStandardMaterial({ color: 0x3f2a1d, roughness: 0.72, metalness: 0.1 });
+            const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xc9a24b, roughness: 0.35, metalness: 0.65 });
+
+            const frameBack = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.88, 0.04), outerFrameMat);
+            frameBack.castShadow = true;
+            frameGroup.add(frameBack);
+
+            const goldMat = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.78, 0.044), goldTrimMat);
+            frameGroup.add(goldMat);
+
+            const artMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.98, 0.72),
+                new THREE.MeshStandardMaterial({ map: starryTex, roughness: 0.65 })
+            );
+            artMesh.position.z = 0.025;
+            frameGroup.add(artMesh);
+
+            scene.add(frameGroup);
         }
 
         function buildYard() {
@@ -588,8 +861,8 @@
 
             // 클릭 이동 목표 지점 링
             targetRing = new THREE.Mesh(
-                new THREE.RingGeometry(0.14, 0.2, 24),
-                new THREE.MeshBasicMaterial({ color: 0xffd27d, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+                new THREE.RingGeometry(0.06, 0.09, 24),
+                new THREE.MeshBasicMaterial({ color: 0xffd27d, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
             );
             targetRing.rotation.x = -Math.PI / 2;
             targetRing.visible = false;
@@ -615,11 +888,10 @@
             const pergolaGroup = new THREE.Group();
             pergolaGroup.position.set(0, 0, 3.6);
 
-            // 4개 철제 기둥
             const pWidth = 3.8;
             const pDepth = 2.6;
-            const pHeightF = 2.55; // 앞쪽(창고 쪽) 낮은 높이
-            const pHeightB = 2.95; // 뒤쪽(집 쪽) 높은 높이
+            const pHeightF = 2.55;
+            const pHeightB = 2.95;
             [
                 [-pWidth / 2, -pDepth / 2, pHeightF],
                 [pWidth / 2, -pDepth / 2, pHeightF],
@@ -633,14 +905,12 @@
                 pergolaGroup.add(post);
             });
 
-            // 경사진 상단 철제 프레임 그룹
             const roofFrameGroup = new THREE.Group();
             const slopeAngle = Math.atan2(pHeightB - pHeightF, pDepth);
             roofFrameGroup.position.set(0, (pHeightF + pHeightB) / 2, 0);
             roofFrameGroup.rotation.x = -slopeAngle;
 
             const beamLenZ = Math.hypot(pDepth, pHeightB - pHeightF) + 0.5;
-            // 세로(Z) 방향 프레임 보 (좌/중/우)
             [-pWidth / 2, 0, pWidth / 2].forEach(bx => {
                 const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, beamLenZ), steelMat);
                 beamZ.position.set(bx, 0, 0);
@@ -648,7 +918,6 @@
                 roofFrameGroup.add(beamZ);
             });
 
-            // 가로(X) 방향 프레임 보 (앞/중/뒤)
             [-beamLenZ / 2 + 0.15, 0, beamLenZ / 2 - 0.15].forEach(bz => {
                 const beamX = new THREE.Mesh(new THREE.BoxGeometry(pWidth + 0.5, 0.08, 0.08), steelMat);
                 beamX.position.set(0, 0, bz);
@@ -656,7 +925,6 @@
                 roofFrameGroup.add(beamX);
             });
 
-            // 태양광 패널 (3열 x 2행 배열)
             const solarMat = new THREE.MeshStandardMaterial({
                 map: solarTex,
                 roughness: 0.25,
@@ -683,7 +951,6 @@
                 }
             }
 
-            // 파고라 처마 스트링 전구 장식
             const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
             [-pWidth / 2 - 0.05, pWidth / 2 + 0.05].forEach(bx => {
                 for (let z = -1.1; z <= 1.1; z += 0.72) {
@@ -695,7 +962,6 @@
 
             pergolaGroup.add(roofFrameGroup);
 
-            // 사진 속 왼쪽 기둥에 부착된 주황색 인버터(배전함)
             const inverterMat = new THREE.MeshStandardMaterial({ color: 0xe68a2e, roughness: 0.45, metalness: 0.25 });
             const inverter = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.14), inverterMat);
             inverter.position.set(-pWidth / 2, 1.85, pDepth / 2 - 0.11);
@@ -712,7 +978,7 @@
 
             scene.add(pergolaGroup);
 
-            // 3. 초록색 원목 피크닉 테이블 (사진과 동일한 A프레임 구조, 현재 초록색 고정)
+            // 3. 초록색 원목 피크닉 테이블
             const picnicMat = new THREE.MeshStandardMaterial({ color: 0x265c3a, roughness: 0.8 });
             const picnicGroup = new THREE.Group();
             picnicGroup.position.set(-1.65, 0, 2.95);
@@ -722,7 +988,6 @@
             const tableH = 0.72;
             const benchH = 0.43;
 
-            // 상판 (5개 널빤지 + 틈새)
             const topPlankCount = 5;
             const topPlankW = 0.132;
             const topGap = 0.012;
@@ -736,14 +1001,12 @@
                 picnicGroup.add(plank);
             }
 
-            // 상판 하부 가로 지지대(에이프런)
             [-0.48, 0.48].forEach(lx => {
                 const topBeam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, topTotalW - 0.08), picnicMat);
                 topBeam.position.set(lx, tableH - 0.055, 0);
                 picnicGroup.add(topBeam);
             });
 
-            // 양쪽 벤치 (각각 2개 널빤지 + 틈새)
             [-0.58, 0.58].forEach(bz => {
                 [-0.068, 0.068].forEach(offset => {
                     const bPlank = new THREE.Mesh(new THREE.BoxGeometry(tableLen, 0.04, 0.12), picnicMat);
@@ -754,15 +1017,12 @@
                 });
             });
 
-            // A프레임 사선 다리 & 벤치 수평 지지대 (좌/우 양쪽)
             [-0.52, 0.52].forEach(lx => {
-                // 벤치를 받치는 긴 수평 지지대
                 const benchCross = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.08, 1.38), picnicMat);
                 benchCross.position.set(lx, benchH - 0.06, 0);
                 benchCross.castShadow = true;
                 picnicGroup.add(benchCross);
 
-                // A자형 사선 다리 (앞/뒤) - 상판 위로 튀어나오지 않도록 높이·중심 조정
                 [-1, 1].forEach(dir => {
                     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.78, 0.09), picnicMat);
                     leg.position.set(lx + (dir < 0 ? 0.03 : -0.03), 0.34, dir * 0.34);
@@ -772,146 +1032,181 @@
                 });
             });
 
-            // 하단 중앙 사선 보강재 (흔들림 방지 브레이스)
             [-0.52, 0.52].forEach(lx => {
                 const sign = lx < 0 ? 1 : -1;
                 const brace = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 0.42), picnicMat);
-                brace.position.set(lx + sign * 0.16, benchH + 0.1, 0);
-                brace.rotation.z = sign * 0.72;
+                brace.position.set(lx + sign * 0.16, 0.52, 0);
+                brace.rotation.z = sign * 0.65;
                 picnicGroup.add(brace);
             });
 
             scene.add(picnicGroup);
 
-            // 4. 적벽돌 본채
+            // 4. 붉은 벽돌 본채 주택 (창고 맞은편, Z = 8.8)
             const houseGroup = new THREE.Group();
             houseGroup.position.set(-1.5, 0, 8.8);
 
-            const houseBrickMat = new THREE.MeshStandardMaterial({
+            const brickMat = new THREE.MeshStandardMaterial({
                 map: createBrickTexture(),
-                color: 0xd9a882,
                 roughness: 0.9
             });
-            const houseWall = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.7, 3.2), houseBrickMat);
-            houseWall.position.set(0, 1.35, 0);
-            houseWall.receiveShadow = true;
-            houseGroup.add(houseWall);
+            const houseBody = new THREE.Mesh(new THREE.BoxGeometry(10.2, 2.75, 3.2), brickMat);
+            houseBody.position.y = 1.375;
+            houseBody.castShadow = true;
+            houseBody.receiveShadow = true;
+            houseGroup.add(houseBody);
 
-            // 전통 기와 텍스처 적용 (공통 헬퍼 함수 사용)
-            const tileTex = createTileTexture(8, 2);
-
-            const roofMat = new THREE.MeshStandardMaterial({
-                map: tileTex,
-                color: 0xffffff,
+            const houseRoofMat = new THREE.MeshStandardMaterial({
+                map: createTileTexture(9, 2),
                 roughness: 0.72,
                 metalness: 0.12
             });
-            const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.65, metalness: 0.15 });
-            const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x3a261a, roughness: 0.85 });
+            // 지붕을 벽 상단(y = 2.75)에 딱 붙도록 높이 조정
+            const houseRoofF = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.22, 2.55), houseRoofMat);
+            houseRoofF.position.set(0, 3.10, -1.0);
+            houseRoofF.rotation.x = -0.38;
+            houseRoofF.castShadow = true;
+            houseGroup.add(houseRoofF);
 
-            // 앞/뒤 기와 지붕 면 (처마를 벽보다 넉넉히 돌출)
-            const roofFront = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.24, 2.75), roofMat);
-            roofFront.position.set(0, 3.22, -0.98);
-            roofFront.rotation.x = -0.44;
-            roofFront.castShadow = true;
-            roofFront.receiveShadow = true;
-            houseGroup.add(roofFront);
+            const houseRoofB = houseRoofF.clone();
+            houseRoofB.position.z = 1.0;
+            houseRoofB.rotation.x = 0.38;
+            houseGroup.add(houseRoofB);
 
-            const roofBack = roofFront.clone();
-            roofBack.position.z = 0.98;
-            roofBack.rotation.x = 0.44;
-            houseGroup.add(roofBack);
+            const houseRidge = new THREE.Mesh(
+                new THREE.BoxGeometry(11.2, 0.22, 0.32),
+                new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.65 })
+            );
+            houseRidge.position.set(0, 3.60, 0);
+            houseGroup.add(houseRidge);
 
-            // 중앙 용마루
-            const ridge = new THREE.Mesh(new THREE.BoxGeometry(10.7, 0.28, 0.36), ridgeMat);
-            ridge.position.set(0, 3.82, 0);
-            ridge.castShadow = true;
-            houseGroup.add(ridge);
-
-            // 양쪽 측면 삼각형 박공(합각벽) 및 서까래 처마
-            const gableShape = new THREE.Shape();
-            gableShape.moveTo(-1.62, 0);
-            gableShape.lineTo(1.62, 0);
-            gableShape.lineTo(0, 1.08);
-            gableShape.closePath();
-            const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.25, bevelEnabled: false });
-            const gableMat = new THREE.MeshStandardMaterial({ color: 0x3a261a, roughness: 0.85, side: THREE.DoubleSide });
-            [-4.85, 4.6].forEach(gx => {
-                const gable = new THREE.Mesh(gableGeo, gableMat);
+            // 본채 양옆 지붕 아래 삼각형(박공) 벽 마감으로 틈 제거
+            const houseGableShape = new THREE.Shape();
+            houseGableShape.moveTo(-1.6, 0);
+            houseGableShape.lineTo(1.6, 0);
+            houseGableShape.lineTo(0, 0.85);
+            houseGableShape.closePath();
+            const houseGableGeo = new THREE.ExtrudeGeometry(houseGableShape, { depth: 0.2, bevelEnabled: false });
+            [-5.1, 4.9].forEach(gx => {
+                const gable = new THREE.Mesh(houseGableGeo, brickMat);
                 gable.rotation.y = Math.PI / 2;
-                gable.position.set(gx, 2.68, 0);
+                gable.position.set(gx, 2.75, 0);
                 houseGroup.add(gable);
             });
 
-            // 앞/뒤 처마 끝 기와 막새(수막새) 장식
-            for (let x = -5.1; x <= 5.1; x += 0.34) {
-                const eaveCapF = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 10), ridgeMat);
-                eaveCapF.rotation.x = Math.PI / 2;
-                eaveCapF.position.set(x, 2.62, -2.23);
-                houseGroup.add(eaveCapF);
+            // 현관문 (밝은 실버/그레이 + 가로 유리 7단 + 왼쪽 세로 보조문 사각 유리 7단)
+            const frontDoorGroup = new THREE.Group();
+            frontDoorGroup.position.set(3.8, 1.52, -1.62);
 
-                const eaveCapB = eaveCapF.clone();
-                eaveCapB.position.z = 2.23;
-                houseGroup.add(eaveCapB);
+            const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xbfc5cd, roughness: 0.45, metalness: 0.35 });
+            const doorBodyMat = new THREE.MeshStandardMaterial({ color: 0xd0d5dc, roughness: 0.38, metalness: 0.4 });
+            const doorGlassMat = new THREE.MeshStandardMaterial({ color: 0x4b5c6e, roughness: 0.15, metalness: 0.65 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.18, metalness: 0.9 });
+
+            const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.02, 0.09), doorFrameMat);
+            frontDoorGroup.add(outerFrame);
+
+            const mainDoor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.94, 0.08), doorBodyMat);
+            mainDoor.position.set(-0.14, 0, -0.02);
+            frontDoorGroup.add(mainDoor);
+
+            for (let i = 0; i < 7; i++) {
+                const gy = -0.72 + i * 0.24;
+                const slotFrame = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.13, 0.015), doorFrameMat);
+                slotFrame.position.set(-0.14, gy, -0.062);
+                frontDoorGroup.add(slotFrame);
+
+                const slotGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.09), doorGlassMat);
+                slotGlass.position.set(-0.14, gy, -0.072);
+                slotGlass.rotation.y = Math.PI;
+                frontDoorGroup.add(slotGlass);
             }
 
-            // 그레이 계열 샷시 현관문 (알루미늄/하이샷시 프레임 + 유리 + 손잡이)
-            const frontDoorGroup = new THREE.Group();
-            frontDoorGroup.position.set(3.8, 1.35, -1.61);
+            const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 1.94, 0.08), doorBodyMat);
+            sideDoor.position.set(0.40, 0, -0.02);
+            frontDoorGroup.add(sideDoor);
 
-            const sashFrameMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.35, metalness: 0.65 });
-            const sashInnerMat = new THREE.MeshStandardMaterial({ color: 0x464b52, roughness: 0.4, metalness: 0.6 });
-            const sashGlassMat = new THREE.MeshStandardMaterial({
-                color: 0x8ea3b5,
-                roughness: 0.12,
-                metalness: 0.25,
-                transparent: true,
-                opacity: 0.72
-            });
-            const sashHandleMat = new THREE.MeshStandardMaterial({ color: 0xd0d5dc, roughness: 0.2, metalness: 0.85 });
+            for (let i = 0; i < 7; i++) {
+                const gy = -0.72 + i * 0.24;
+                const sFrame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.015), doorFrameMat);
+                sFrame.position.set(0.40, gy, -0.062);
+                frontDoorGroup.add(sFrame);
 
-            // 문 바탕(샷시 외곽 프레임)
-            const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.95, 0.08), sashFrameMat);
-            frontDoorGroup.add(frontDoor);
+                const sGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.10), doorGlassMat);
+                sGlass.position.set(0.40, gy, -0.072);
+                sGlass.rotation.y = Math.PI;
+                frontDoorGroup.add(sGlass);
+            }
 
-            // 상단 유리창
-            const doorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.71, 1.05), sashGlassMat);
-            doorGlass.position.set(0, 0.28, -0.042);
-            doorGlass.rotation.y = Math.PI;
-            frontDoorGroup.add(doorGlass);
-
-            // 유리창 중간 가로 살(디바이더)
-            const doorMidBar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.04, 0.02), sashInnerMat);
-            doorMidBar.position.set(0, 0.28, -0.045);
-            frontDoorGroup.add(doorMidBar);
-
-            // 하단 샷시 패널(알판)
-            const doorLowerPanel = new THREE.Mesh(new THREE.BoxGeometry(0.73, 0.56, 0.02), sashInnerMat);
-            doorLowerPanel.position.set(0, -0.58, -0.04);
-            frontDoorGroup.add(doorLowerPanel);
-
-            // 실버 샷시 손잡이
-            const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.05), sashHandleMat);
-            doorHandle.position.set(-0.36, -0.08, -0.065);
+            const doorHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 10), chromeMat);
+            doorHandle.position.set(0.16, -0.04, -0.09);
             frontDoorGroup.add(doorHandle);
+
+            const lockTop = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 12), chromeMat);
+            lockTop.rotation.x = Math.PI / 2;
+            lockTop.position.set(0.16, 0.24, -0.07);
+            frontDoorGroup.add(lockTop);
 
             houseGroup.add(frontDoorGroup);
 
-            for (let s = 0; s < 3; s++) {
+            // 계단 (황토/벽돌 느낌)
+            for (let s = 0; s < 4; s++) {
                 const step = new THREE.Mesh(
-                    new THREE.BoxGeometry(1.75, 0.14, 0.34),
+                    new THREE.BoxGeometry(1.75, 0.13, 0.32),
                     new THREE.MeshStandardMaterial({ color: 0x9c6548, roughness: 0.9 })
                 );
-                step.position.set(3.8, 0.07 + s * 0.14, -2.55 + s * 0.32);
+                step.position.set(3.8, 0.065 + s * 0.13, -2.72 + s * 0.30);
+                step.receiveShadow = true;
                 houseGroup.add(step);
             }
 
-            const railMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d0, metalness: 0.85, roughness: 0.2 });
-            [3.02, 4.58].forEach(rx => {
-                const rPost = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 8), railMat);
-                rPost.position.set(rx, 0.45, -2.5);
-                houseGroup.add(rPost);
+            // 스테인리스 계단 난간 (둥근 볼 마감 기둥 + 경사 손잡이)
+            const railMat = new THREE.MeshStandardMaterial({ color: 0xd0d6de, metalness: 0.88, roughness: 0.18 });
+            const stairRailGroup = new THREE.Group();
+            const railX = 4.60;
+
+            [
+                { z: -2.78, h: 0.92 },
+                { z: -2.52, h: 0.98 }
+            ].forEach(p => {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, p.h, 10), railMat);
+                post.position.set(railX, p.h / 2, p.z);
+                post.castShadow = true;
+                stairRailGroup.add(post);
+
+                const ballCap = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), railMat);
+                ballCap.position.set(railX, p.h + 0.02, p.z);
+                stairRailGroup.add(ballCap);
             });
+
+            [0.32, 0.62].forEach(ry => {
+                const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.26, 8), railMat);
+                bar.rotation.x = Math.PI / 2;
+                bar.position.set(railX, ry, -2.65);
+                stairRailGroup.add(bar);
+            });
+
+            const upperPost = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.96, 10), railMat);
+            upperPost.position.set(railX, 0.52 + 0.48, -1.78);
+            stairRailGroup.add(upperPost);
+
+            // 앞쪽 기둥 볼 캡(-2.78)부터 두 번째 기둥(-2.52)을 거쳐 위쪽(-1.68)까지 끊김 없이 연결
+            const mainRailCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(railX, 0.94, -2.78),
+                new THREE.Vector3(railX, 1.00, -2.52),
+                new THREE.Vector3(railX, 1.48, -1.68)
+            ]);
+            const mainRail = new THREE.Mesh(new THREE.TubeGeometry(mainRailCurve, 20, 0.026, 10, false), railMat);
+            mainRail.castShadow = true;
+            stairRailGroup.add(mainRail);
+
+            const midRailCurve = new THREE.LineCurve3(
+                new THREE.Vector3(railX, 0.66, -2.52),
+                new THREE.Vector3(railX, 1.16, -1.68)
+            );
+            stairRailGroup.add(new THREE.Mesh(new THREE.TubeGeometry(midRailCurve, 12, 0.014, 8, false), railMat));
+
+            houseGroup.add(stairRailGroup);
 
             const porchLight = new THREE.Mesh(
                 new THREE.SphereGeometry(0.11, 10, 10),
@@ -923,13 +1218,11 @@
             const hWinMat = new THREE.MeshBasicMaterial({ color: 0x6ea8d6 });
             const hWinFrameMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.8 });
             [-3.1, -0.7, 1.7].forEach(wx => {
-                // 창문 유리
                 const win = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.05), hWinMat);
                 win.position.set(wx, 1.48, -1.61);
                 win.rotation.y = Math.PI;
                 houseGroup.add(win);
 
-                // 외곽 창틀 (상/하/좌/우)
                 const topFrame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.06, 0.06), hWinFrameMat);
                 topFrame.position.set(wx, 2.005, -1.62);
                 houseGroup.add(topFrame);
@@ -946,7 +1239,6 @@
                 rightFrame.position.x = wx + 0.66;
                 houseGroup.add(rightFrame);
 
-                // 가운데 세로/가로 창틀(격자)
                 const midV = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.05, 0.04), hWinFrameMat);
                 midV.position.set(wx, 1.48, -1.62);
                 houseGroup.add(midV);
@@ -958,7 +1250,7 @@
 
             scene.add(houseGroup);
 
-            // 5. 마당 왼쪽 화단 풍경 (경계석 + 흙 + 관목 덤불 + 꽃) - 본채 앞벽(Z=7.2)과 1m 간격 확보
+            // 5. 마당 왼쪽 화단 풍경 (본채 앞벽 Z=7.2와 1m 간격)
             const gardenGroup = new THREE.Group();
             const borderStoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6762, roughness: 0.92 });
             const soilMat = new THREE.MeshStandardMaterial({ color: 0x3b2c20, roughness: 1.0 });
@@ -981,6 +1273,9 @@
             });
 
             for (let i = 0; i < 12; i++) {
+                const bz = 1.9 + i * 0.35;
+                if (Math.abs(bz - 4.35) < 0.72) continue;
+
                 const r = 0.24 + (i % 3) * 0.08;
                 const bush = new THREE.Mesh(
                     new THREE.DodecahedronGeometry(r, 1),
@@ -989,13 +1284,16 @@
                 bush.position.set(
                     -(4.55 + (i % 2) * 0.72 + Math.sin(i * 1.7) * 0.15),
                     0.28 + r * 0.45,
-                    1.9 + i * 0.35
+                    bz
                 );
                 bush.castShadow = true;
                 gardenGroup.add(bush);
             }
 
             for (let i = 0; i < 14; i++) {
+                const fz = 1.95 + i * 0.29;
+                if (Math.abs(fz - 4.35) < 0.65) continue;
+
                 const flower = new THREE.Mesh(
                     new THREE.SphereGeometry(0.055, 6, 6),
                     new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], roughness: 0.75 })
@@ -1003,13 +1301,126 @@
                 flower.position.set(
                     -(4.4 + (i % 3) * 0.48),
                     0.34 + (i % 2) * 0.12,
-                    1.95 + i * 0.29
+                    fz
                 );
                 gardenGroup.add(flower);
             }
+
+            // 동백나무 (다간형 줄기 + 짙은 상록 잎 수관 + 열매/동백꽃)
+            const camelliaGroup = new THREE.Group();
+            camelliaGroup.position.set(-5.05, 0.18, 4.35);
+
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b5b49, roughness: 0.92 });
+            const camelliaLeafColors = [0x1c3d26, 0x244a2e, 0x2d5836];
+            const camelliaFlowerMat = new THREE.MeshStandardMaterial({ color: 0xd91438, roughness: 0.55 });
+            const camelliaStamenMat = new THREE.MeshStandardMaterial({ color: 0xf7d046, roughness: 0.5 });
+            const camelliaPodMat = new THREE.MeshStandardMaterial({ color: 0xb89668, roughness: 0.8 });
+
+            const stems = [
+                { rx: 0.08, rz: 0.12, h: 1.45, ox: 0.0, oz: 0.0, r: 0.048 },
+                { rx: -0.14, rz: 0.22, h: 1.32, ox: -0.05, oz: 0.04, r: 0.038 },
+                { rx: 0.18, rz: -0.18, h: 1.38, ox: 0.06, oz: -0.03, r: 0.042 },
+                { rx: -0.06, rz: -0.24, h: 1.25, ox: 0.04, oz: 0.05, r: 0.034 },
+                { rx: 0.24, rz: 0.06, h: 1.18, ox: -0.04, oz: -0.05, r: 0.032 },
+                { rx: -0.22, rz: -0.05, h: 1.22, ox: 0.03, oz: -0.06, r: 0.030 }
+            ];
+            stems.forEach(s => {
+                const stem = new THREE.Mesh(
+                    new THREE.CylinderGeometry(s.r * 0.62, s.r, s.h, 8),
+                    trunkMat
+                );
+                stem.position.set(s.ox, s.h * 0.5, s.oz);
+                stem.rotation.set(s.rx, 0, s.rz);
+                stem.castShadow = true;
+                camelliaGroup.add(stem);
+            });
+
+            const canopyCenters = [
+                [0, 1.85, 0, 0.72],
+                [-0.45, 1.55, 0.32, 0.54],
+                [0.48, 1.62, -0.25, 0.56],
+                [0.25, 1.52, 0.45, 0.50],
+                [-0.38, 1.68, -0.38, 0.52],
+                [0, 2.28, 0.05, 0.48],
+                [-0.22, 1.98, 0.42, 0.46],
+                [0.35, 1.95, 0.22, 0.48]
+            ];
+            canopyCenters.forEach(([cx, cy, cz, cr], idx) => {
+                const clump = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(cr, 1),
+                    new THREE.MeshStandardMaterial({
+                        color: camelliaLeafColors[idx % camelliaLeafColors.length],
+                        roughness: 0.88
+                    })
+                );
+                clump.position.set(cx, cy, cz);
+                clump.castShadow = true;
+                clump.receiveShadow = true;
+                camelliaGroup.add(clump);
+            });
+
+            for (let i = 0; i < 40; i++) {
+                const yNorm = 1 - (i / 39) * 1.55;
+                const phi = Math.acos(Math.max(-0.6, Math.min(0.95, yNorm)));
+                const theta = i * 2.399963;
+
+                const dx = Math.cos(theta) * Math.sin(phi);
+                const dy = Math.cos(phi);
+                const dz = Math.sin(theta) * Math.sin(phi);
+
+                let maxDist = 0.68;
+                canopyCenters.forEach(([cx, cy, cz, cr]) => {
+                    const rx = cx;
+                    const ry = cy - 1.82;
+                    const rz = cz;
+                    const proj = rx * dx + ry * dy + rz * dz;
+                    const perpSq = (rx * rx + ry * ry + rz * rz) - proj * proj;
+                    const rSq = cr * cr;
+                    if (perpSq < rSq) {
+                        const hitDist = proj + Math.sqrt(rSq - perpSq);
+                        if (hitDist > maxDist) maxDist = hitDist;
+                    }
+                });
+
+                const surfaceDist = maxDist + 0.03;
+                const px = dx * surfaceDist;
+                const py = 1.82 + dy * surfaceDist;
+                const pz = dz * surfaceDist;
+
+                if (i % 5 === 0) {
+                    const pod = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.042, 8, 8),
+                        camelliaPodMat
+                    );
+                    pod.position.set(px, py, pz);
+                    camelliaGroup.add(pod);
+                } else {
+                    const flowerGroup = new THREE.Group();
+                    flowerGroup.position.set(px, py, pz);
+                    flowerGroup.lookAt(px + dx, py + dy, pz + dz);
+
+                    const petal = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.072, 10, 10),
+                        camelliaFlowerMat
+                    );
+                    petal.scale.set(1.0, 1.0, 0.52);
+                    flowerGroup.add(petal);
+
+                    const stamen = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.026, 8, 8),
+                        camelliaStamenMat
+                    );
+                    stamen.position.z = 0.036;
+                    flowerGroup.add(stamen);
+
+                    camelliaGroup.add(flowerGroup);
+                }
+            }
+
+            gardenGroup.add(camelliaGroup);
             scene.add(gardenGroup);
 
-            // 5-1. 화단 뒷쪽 텃밭 (나무 틀 + 고랑 + 상추/채소 + 토마토 지지대)
+            // 5-1. 화단 뒷쪽 텃밭
             const vegGardenGroup = new THREE.Group();
             vegGardenGroup.position.set(-7.6, 0, 5.0);
 
@@ -1020,13 +1431,11 @@
             const stakeMat = new THREE.MeshStandardMaterial({ color: 0x8b6f4e, roughness: 0.9 });
             const tomatoMat = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.4 });
 
-            // 텃밭 흙 바닥 (2.4m x 6.4m)
             const vegSoil = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 6.4), bedSoilMat);
             vegSoil.position.set(0, 0.05, 0);
             vegSoil.receiveShadow = true;
             vegGardenGroup.add(vegSoil);
 
-            // 나무 테두리
             [-1.24, 1.24].forEach(bx => {
                 const sideWood = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 6.56), woodBorderMat);
                 sideWood.position.set(bx, 0.09, 0);
@@ -1038,7 +1447,6 @@
                 vegGardenGroup.add(endWood);
             });
 
-            // 3줄 두둑(고랑)과 채소 모종
             [-0.72, 0, 0.72].forEach((rowX, rIdx) => {
                 const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 5.8), bedSoilMat);
                 ridge.position.set(rowX, 0.16, 0);
@@ -1047,7 +1455,6 @@
 
                 for (let z = -2.5; z <= 2.5; z += 0.62) {
                     if (rIdx === 2) {
-                        // 가장 안쪽 줄: 지지대가 있는 방울토마토
                         const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.85, 6), stakeMat);
                         stake.position.set(rowX, 0.56, z);
                         vegGardenGroup.add(stake);
@@ -1060,7 +1467,6 @@
                         tomato.position.set(rowX + 0.09, 0.48, z + 0.06);
                         vegGardenGroup.add(tomato);
                     } else {
-                        // 앞/중간 줄: 싱싱한 상추·배추 모종
                         const lettuce = new THREE.Mesh(
                             new THREE.DodecahedronGeometry(0.13 + (rIdx % 2) * 0.02, 0),
                             rIdx === 0 ? leafLightMat : leafDarkMat
@@ -1074,7 +1480,7 @@
 
             scene.add(vegGardenGroup);
 
-            // 5-2. 집과 화단 사이 텃밭으로 가는 디딤돌 길 (집 앞 Z=7.2와 화단 Z=6.2 사이 1m 통로)
+            // 5-2. 집과 화단 사이 텃밭으로 가는 디딤돌 길
             const pathStoneMat = new THREE.MeshStandardMaterial({ color: 0x7d7870, roughness: 0.92 });
             for (let i = 0; i < 6; i++) {
                 const stone = new THREE.Mesh(
@@ -1086,28 +1492,28 @@
                 scene.add(stone);
             }
 
-            // 6. 마당 오른쪽 담장 + 덩쿨장미
+            // 6. 마당 오른쪽 담장 + 덩쿨장미 (X = 7.6)
             const wallGroup = new THREE.Group();
             const plasterWallMat = new THREE.MeshStandardMaterial({ color: 0x8d8272, roughness: 0.95 });
             const capMat = new THREE.MeshStandardMaterial({ color: 0x565452, roughness: 0.9 });
             const pillarMat = new THREE.MeshStandardMaterial({ color: 0x9c8244, roughness: 0.9 });
 
             const rightYardWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.45, 7.6), plasterWallMat);
-            rightYardWall.position.set(5.6, 0.725, 5.1);
+            rightYardWall.position.set(7.6, 0.725, 5.1);
             rightYardWall.receiveShadow = true;
             wallGroup.add(rightYardWall);
 
             const rightWallCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 7.7), capMat);
-            rightWallCap.position.set(5.6, 1.5, 5.1);
+            rightWallCap.position.set(7.6, 1.5, 5.1);
             wallGroup.add(rightWallCap);
 
             [1.6, 4.9, 8.2].forEach(pz => {
                 const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.72, 0.48), pillarMat);
-                pillar.position.set(5.6, 0.86, pz);
+                pillar.position.set(7.6, 0.86, pz);
                 pillar.castShadow = true;
                 wallGroup.add(pillar);
                 const pCap = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.12, 0.58), capMat);
-                pCap.position.set(5.6, 1.78, pz);
+                pCap.position.set(7.6, 1.78, pz);
                 wallGroup.add(pCap);
             });
 
@@ -1125,7 +1531,7 @@
                     new THREE.MeshStandardMaterial({ color: vineLeafColors[i % vineLeafColors.length], roughness: 0.88 })
                 );
                 leafMesh.position.set(
-                    5.26 - Math.random() * 0.22,
+                    7.26 - Math.random() * 0.22,
                     baseH,
                     z + (Math.random() - 0.5) * 0.25
                 );
@@ -1147,7 +1553,7 @@
                         roughness: 0.65
                     })
                 );
-                rose.position.set(5.12 - Math.random() * 0.26, y, z);
+                rose.position.set(7.12 - Math.random() * 0.26, y, z);
                 wallGroup.add(rose);
             }
 
@@ -1156,117 +1562,130 @@
                 const y = 1.05 + Math.random() * 0.95;
                 const r = 0.04 + Math.random() * 0.025;
                 const wRose = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), whiteRoseMat);
-                wRose.position.set(5.10 - Math.random() * 0.22, y, z);
+                wRose.position.set(7.10 - Math.random() * 0.22, y, z);
                 wallGroup.add(wRose);
             }
 
-            // 마당 담장 시작 지점(X=5.6, Z=1.6)과 창고 오른쪽 앞벽(X=2.75, Z=1.5) 사이 대문
+            // 6-0. 야외 화장실 & 연결 담장
+            const toiletGroup = new THREE.Group();
+            toiletGroup.position.set(3.45, 0, 1.15);
+
+            const toiletWallMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.85 });
+            const toiletDoorMat = new THREE.MeshStandardMaterial({ color: 0x5c636e, roughness: 0.5, metalness: 0.25 });
+            const toiletRoofMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.65, metalness: 0.2 });
+            const brassKnobMat = new THREE.MeshStandardMaterial({ color: 0xd4b06a, metalness: 0.85, roughness: 0.25 });
+
+            const toiletBody = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.15, 1.2), toiletWallMat);
+            toiletBody.position.set(0, 1.075, 0);
+            toiletBody.castShadow = true;
+            toiletBody.receiveShadow = true;
+            toiletGroup.add(toiletBody);
+
+            const toiletRoof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.45), toiletRoofMat);
+            toiletRoof.position.set(0, 2.24, 0.02);
+            toiletRoof.rotation.x = 0.14;
+            toiletRoof.castShadow = true;
+            toiletGroup.add(toiletRoof);
+
+            const toiletDoor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.72, 0.05), toiletDoorMat);
+            toiletDoor.position.set(0, 0.86, 0.61);
+            toiletGroup.add(toiletDoor);
+
+            const toiletHandle = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), brassKnobMat);
+            toiletHandle.position.set(-0.26, 0.9, 0.65);
+            toiletGroup.add(toiletHandle);
+
+            const ventFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.04), toiletRoofMat);
+            ventFrame.position.set(0, 1.9, 0.61);
+            toiletGroup.add(ventFrame);
+            const ventGlass = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.34, 0.16),
+                new THREE.MeshBasicMaterial({ color: 0x9ec9f5 })
+            );
+            ventGlass.position.set(0, 1.9, 0.632);
+            toiletGroup.add(ventGlass);
+
+            wallGroup.add(toiletGroup);
+
+            const linkWall = new THREE.Mesh(new THREE.BoxGeometry(0.57, 1.45, 0.35), plasterWallMat);
+            linkWall.position.set(4.385, 0.725, 1.55);
+            linkWall.castShadow = true;
+            linkWall.receiveShadow = true;
+            wallGroup.add(linkWall);
+
+            const linkWallCap = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.1, 0.42), capMat);
+            linkWallCap.position.set(4.385, 1.5, 1.55);
+            wallGroup.add(linkWallCap);
+
+            // 대문 기둥과 두겁석 (문짝 없음)
             const gateGroup = new THREE.Group();
-            gateGroup.position.set(4.175, 0, 1.55);
-
-            const gateFrameMat = new THREE.MeshStandardMaterial({ color: 0x2a2d34, metalness: 0.72, roughness: 0.38 });
-            const gateWoodMat = new THREE.MeshStandardMaterial({ color: 0x5e3c24, roughness: 0.78 });
-            const gateHandleMat = new THREE.MeshStandardMaterial({ color: 0xd4b06a, metalness: 0.85, roughness: 0.25 });
-
-            // 양쪽 대문 기둥
+            gateGroup.position.set(6.25, 0, 1.55);
             [-1.35, 1.35].forEach(gx => {
-                const gPillar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.85, 0.46), pillarMat);
-                gPillar.position.set(gx, 0.925, 0);
+                const gPillar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.32, 0.46), pillarMat);
+                gPillar.position.set(gx, 0.66, 0);
                 gPillar.castShadow = true;
-                gPillar.receiveShadow = true;
                 gateGroup.add(gPillar);
 
-                const gCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.56), capMat);
-                gCap.position.set(gx, 1.91, 0);
+                const gCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.1, 0.56), capMat);
+                gCap.position.set(gx, 1.37, 0);
                 gateGroup.add(gCap);
             });
-
-            // 양문형 대문 문짝 (좌/우)
-            [-0.58, 0.58].forEach(side => {
-                const leaf = new THREE.Group();
-                leaf.position.set(side, 0, 0);
-
-                // 외곽 철제 프레임
-                const outerV1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.56, 0.06), gateFrameMat);
-                outerV1.position.set(-0.52, 0.84, 0);
-                leaf.add(outerV1);
-                const outerV2 = outerV1.clone();
-                outerV2.position.x = 0.52;
-                leaf.add(outerV2);
-
-                const outerHTop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.06), gateFrameMat);
-                outerHTop.position.set(0, 1.59, 0);
-                leaf.add(outerHTop);
-                const outerHBot = outerHTop.clone();
-                outerHBot.position.y = 0.09;
-                leaf.add(outerHBot);
-
-                // 가로 원목 패널 살 (5단)
-                for (let s = 0; s < 5; s++) {
-                    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.16, 0.04), gateWoodMat);
-                    slat.position.set(0, 0.28 + s * 0.27, 0);
-                    slat.castShadow = true;
-                    leaf.add(slat);
-                }
-
-                // 중앙 황동 손잡이
-                const handleX = side < 0 ? 0.43 : -0.43;
-                const gHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), gateHandleMat);
-                gHandle.position.set(handleX, 0.92, -0.055);
-                leaf.add(gHandle);
-                const gHandleOut = gHandle.clone();
-                gHandleOut.position.z = 0.055;
-                leaf.add(gHandleOut);
-
-                gateGroup.add(leaf);
-            });
-
             wallGroup.add(gateGroup);
-
             scene.add(wallGroup);
 
-            // 6-1. 담장(X=5.6)과 본채(X=3.3) 사이 공간: 작은 창고 & 야외 수돗가
+            // 6-1. 작은 창고 (시멘트/황토 외벽 + 골슬레이트 지붕) & 야외 수돗가
             const sideUtilityGroup = new THREE.Group();
 
-            // [1] 작은 창고 (원목/다크 지붕 공구 창고)
             const shedGroup = new THREE.Group();
-            shedGroup.position.set(4.55, 0, 7.65);
+            shedGroup.position.set(6.55, 0, 7.65);
 
-            const shedWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c5335, roughness: 0.85 });
-            const shedTrimMat = new THREE.MeshStandardMaterial({ color: 0x3f2a1d, roughness: 0.9 });
-            const shedRoofMat = new THREE.MeshStandardMaterial({ color: 0x262a33, roughness: 0.7, metalness: 0.15 });
-            const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4b06a, metalness: 0.85, roughness: 0.25 });
+            const cementCanvas = document.createElement('canvas');
+            cementCanvas.width = 256;
+            cementCanvas.height = 256;
+            const cCtx = cementCanvas.getContext('2d');
+            cCtx.fillStyle = '#9c8f7d';
+            cCtx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 1800; i++) {
+                const v = 120 + Math.floor(Math.random() * 50);
+                cCtx.fillStyle = `rgba(${v},${v - 10},${v - 22},0.3)`;
+                cCtx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
+            }
+            cCtx.strokeStyle = 'rgba(70, 62, 54, 0.55)';
+            cCtx.lineWidth = 6;
+            cCtx.beginPath();
+            cCtx.moveTo(118, 12);
+            cCtx.lineTo(126, 95);
+            cCtx.lineTo(112, 180);
+            cCtx.lineTo(122, 245);
+            cCtx.stroke();
+            const cementTex = new THREE.CanvasTexture(cementCanvas);
 
-            // 창고 본체 (가로 1.3m x 높이 1.75m x 깊이 1.05m)
-            const shedBody = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.75, 1.05), shedWoodMat);
+            const shedWallMat = new THREE.MeshStandardMaterial({ map: cementTex, roughness: 0.96 });
+            const shedRoofMat = new THREE.MeshStandardMaterial({ color: 0x565552, roughness: 0.92, metalness: 0.1 });
+
+            const shedBody = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.75, 1.35), shedWallMat);
             shedBody.position.y = 0.875;
             shedBody.castShadow = true;
             shedBody.receiveShadow = true;
             shedGroup.add(shedBody);
 
-            // 앞면 양문형 문짝 및 테두리
-            [-0.28, 0.28].forEach(dx => {
-                const sDoor = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.5, 0.04), shedTrimMat);
-                sDoor.position.set(dx, 0.82, -0.53);
-                shedGroup.add(sDoor);
+            const slateRoof = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.09, 1.55), shedRoofMat);
+            slateRoof.position.set(0, 1.82, -0.02);
+            slateRoof.rotation.x = 0.14;
+            slateRoof.castShadow = true;
+            shedGroup.add(slateRoof);
 
-                const sKnob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), brassMat);
-                sKnob.position.set(dx < 0 ? dx + 0.18 : dx - 0.18, 0.85, -0.56);
-                shedGroup.add(sKnob);
-            });
-
-            // 경사진 지붕 (앞으로 살짝 기울어진 외쪽지붕)
-            const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.1, 1.28), shedRoofMat);
-            shedRoof.position.set(0, 1.84, -0.02);
-            shedRoof.rotation.x = 0.18;
-            shedRoof.castShadow = true;
-            shedGroup.add(shedRoof);
+            for (let rx = -0.95; rx <= 0.95; rx += 0.12) {
+                const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.54, 6), shedRoofMat);
+                rib.rotation.x = Math.PI / 2 + 0.14;
+                rib.position.set(rx, 1.86, -0.02);
+                shedGroup.add(rib);
+            }
 
             sideUtilityGroup.add(shedGroup);
 
-            // [2] 야외 수돗가 (콘크리트/석재 개수대 + 수도 기둥 + 황동 수도꼭지 + 파란 양동이)
             const sinkGroup = new THREE.Group();
-            sinkGroup.position.set(4.55, 0, 5.95);
+            sinkGroup.position.set(6.55, 0, 5.95);
             sinkGroup.rotation.y = -Math.PI / 2;
 
             const sinkStoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8782, roughness: 0.9 });
@@ -1274,20 +1693,17 @@
             const faucetMat = new THREE.MeshStandardMaterial({ color: 0xc8a45e, metalness: 0.88, roughness: 0.22 });
             const waterMat = new THREE.MeshStandardMaterial({ color: 0x5aa8e0, transparent: true, opacity: 0.72, roughness: 0.1 });
 
-            // 하단 받침대
             const sinkBase = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.34, 0.56), sinkStoneMat);
             sinkBase.position.set(0, 0.17, 0);
             sinkBase.castShadow = true;
             sinkBase.receiveShadow = true;
             sinkGroup.add(sinkBase);
 
-            // 개수대 수조 테두리
             const sinkRim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.60), sinkStoneMat);
             sinkRim.position.set(0, 0.43, 0);
             sinkRim.castShadow = true;
             sinkGroup.add(sinkRim);
 
-            // 개수대 안쪽 바닥(물 고인 느낌)
             const sinkPool = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.03, 0.44), sinkInnerMat);
             sinkPool.position.set(0, 0.515, 0);
             sinkGroup.add(sinkPool);
@@ -1297,13 +1713,11 @@
             sinkWater.position.set(0, 0.532, 0);
             sinkGroup.add(sinkWater);
 
-            // 수도 기둥
             const tapColumn = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.88, 0.18), sinkStoneMat);
             tapColumn.position.set(0, 0.44, 0.25);
             tapColumn.castShadow = true;
             sinkGroup.add(tapColumn);
 
-            // 황동 수도꼭지
             const pipeOut = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), faucetMat);
             pipeOut.rotation.x = Math.PI / 2;
             pipeOut.position.set(0, 0.74, 0.12);
@@ -1317,7 +1731,6 @@
             valve.position.set(0, 0.78, 0.12);
             sinkGroup.add(valve);
 
-            // 옆에 놓인 파란 양동이
             const bucketMat = new THREE.MeshStandardMaterial({ color: 0x3b73b5, roughness: 0.45 });
             const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.26, 14), bucketMat);
             bucket.position.set(0.62, 0.13, 0.05);
@@ -1327,19 +1740,139 @@
             sideUtilityGroup.add(sinkGroup);
             scene.add(sideUtilityGroup);
 
-            // 마당 나무 펜스 (집과 화단 사이 텃밭 통로 X < -4.2 제외)
+            // 마당 나무 펜스
             const fenceMat = new THREE.MeshStandardMaterial({ color: 0x422d1f, roughness: 0.95 });
-            for (let x = -4.0; x <= 7; x += 0.9) {
+            for (let x = -4.0; x <= 7.5; x += 0.9) {
                 const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.2, 0.08), fenceMat);
                 post.position.set(x, 0.6, 8.5);
                 scene.add(post);
             }
-            const railTop = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.08, 0.06), fenceMat);
-            railTop.position.set(1.5, 0.95, 8.5);
+            const railTop = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.08, 0.06), fenceMat);
+            railTop.position.set(1.75, 0.95, 8.5);
             scene.add(railTop);
             const railBot = railTop.clone();
             railBot.position.y = 0.4;
             scene.add(railBot);
+
+            // 7. 대문 밖 동네길과 이웃집
+            const neighborGroup = new THREE.Group();
+
+            const roadMat = new THREE.MeshStandardMaterial({
+                color: 0x6f7074,
+                roughness: 0.95,
+                metalness: 0.05
+            });
+            const road = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), roadMat);
+            road.rotation.x = -Math.PI / 2;
+            road.position.set(10.5, -0.025, -6.2);
+            road.receiveShadow = true;
+            neighborGroup.add(road);
+
+            const grateMat = new THREE.MeshStandardMaterial({ color: 0x35373b, metalness: 0.7, roughness: 0.6 });
+            const grate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.42), grateMat);
+            grate.position.set(5.4, -0.015, -0.35);
+            neighborGroup.add(grate);
+
+            const nShedGroup = new THREE.Group();
+            nShedGroup.position.set(12.2, 0, 5.2);
+
+            const nShedWallMat = new THREE.MeshStandardMaterial({ color: 0xe6eae8, roughness: 0.75 });
+            const nShedRoofMat = new THREE.MeshStandardMaterial({ color: 0x2679c7, roughness: 0.55, metalness: 0.25 });
+            const nShedBody = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.75, 9.2), nShedWallMat);
+            nShedBody.position.y = 1.375;
+            nShedBody.castShadow = true;
+            nShedBody.receiveShadow = true;
+            nShedGroup.add(nShedBody);
+
+            const nShedRoofL = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.14, 9.6), nShedRoofMat);
+            nShedRoofL.position.set(-1.62, 3.05, 0);
+            nShedRoofL.rotation.z = 0.22;
+            nShedGroup.add(nShedRoofL);
+
+            const nShedRoofR = nShedRoofL.clone();
+            nShedRoofR.position.x = 1.62;
+            nShedRoofR.rotation.z = -0.22;
+            nShedGroup.add(nShedRoofR);
+            neighborGroup.add(nShedGroup);
+
+            const nHouse1 = new THREE.Group();
+            nHouse1.position.set(7.2, 0, -9.8);
+
+            const nHouse1Wall = new THREE.Mesh(
+                new THREE.BoxGeometry(6.2, 2.5, 4.4),
+                new THREE.MeshStandardMaterial({ color: 0xdfd8cc, roughness: 0.88 })
+            );
+            nHouse1Wall.position.y = 1.25;
+            nHouse1.add(nHouse1Wall);
+
+            const nHouse1Roof = new THREE.Mesh(
+                new THREE.ConeGeometry(4.4, 1.85, 4),
+                new THREE.MeshStandardMaterial({ color: 0x2e333d, roughness: 0.72 })
+            );
+            nHouse1Roof.position.y = 3.4;
+            nHouse1Roof.rotation.y = Math.PI / 4;
+            nHouse1.add(nHouse1Roof);
+
+            const nLowWall = new THREE.Mesh(
+                new THREE.BoxGeometry(5.6, 1.15, 0.26),
+                new THREE.MeshStandardMaterial({ color: 0xe8e8e6, roughness: 0.9 })
+            );
+            nLowWall.position.set(0, 0.575, 2.8);
+            nHouse1.add(nLowWall);
+            neighborGroup.add(nHouse1);
+
+            const nHouse2 = new THREE.Group();
+            nHouse2.position.set(14.8, 0, -7.8);
+            const nHouse2Body = new THREE.Mesh(
+                new THREE.BoxGeometry(5.4, 2.4, 4.2),
+                new THREE.MeshStandardMaterial({ color: 0x4f443d, roughness: 0.85 })
+            );
+            nHouse2Body.position.y = 1.2;
+            nHouse2.add(nHouse2Body);
+
+            const nHouse2Roof = new THREE.Mesh(
+                new THREE.BoxGeometry(5.8, 0.2, 4.6),
+                new THREE.MeshStandardMaterial({ color: 0x2b2d32, roughness: 0.8 })
+            );
+            nHouse2Roof.position.y = 2.48;
+            nHouse2.add(nHouse2Roof);
+
+            const nWinMat = new THREE.MeshBasicMaterial({ color: 0xdbe6f0 });
+            [-1.3, 1.3].forEach(wx => {
+                const nw = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), nWinMat);
+                nw.position.set(wx, 1.35, 2.12);
+                nHouse2.add(nw);
+            });
+            neighborGroup.add(nHouse2);
+
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x8e9094, roughness: 0.9 });
+            const wireMat = new THREE.LineBasicMaterial({ color: 0x222225 });
+            const polePositions = [
+                [8.8, -0.5],
+                [4.6, -9.2]
+            ];
+            polePositions.forEach(([px, pz]) => {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 7.6, 10), poleMat);
+                pole.position.set(px, 3.8, pz);
+                pole.castShadow = true;
+                neighborGroup.add(pole);
+
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.08), poleMat);
+                arm.position.set(px, 7.1, pz);
+                neighborGroup.add(arm);
+            });
+
+            [-0.45, 0, 0.45].forEach(offset => {
+                const pts = [
+                    new THREE.Vector3(8.8 + offset, 7.12, -0.5),
+                    new THREE.Vector3(6.7 + offset, 6.75, -4.85),
+                    new THREE.Vector3(4.6 + offset, 7.12, -9.2)
+                ];
+                const wireGeo = new THREE.BufferGeometry().setFromPoints(pts);
+                neighborGroup.add(new THREE.Line(wireGeo, wireMat));
+            });
+
+            scene.add(neighborGroup);
         }
 
         function buildChiminea() {
@@ -1577,7 +2110,7 @@
 
             scene.add(sofaGroup);
 
-            // 우측 벽 선반 아래쪽, 앞벽에서 20cm 띄워 높이 60cm 미니 냉장고 배치 (손잡이 왼쪽)
+            // 미니 냉장고
             const fridgeGroup = new THREE.Group();
             fridgeGroup.position.set(2.41, 0, 0.97);
             fridgeGroup.rotation.y = -Math.PI / 2;
@@ -1787,11 +2320,9 @@
                             const isInYard = pt.z > 1.5;
                             let tx, tz;
                             if (isInYard) {
-                                // 마당 및 텃밭 통로 이동 범위 제한
-                                tx = Math.max(-8.8, Math.min(5.1, pt.x));
+                                tx = Math.max(-8.8, Math.min(7.1, pt.x));
                                 tz = Math.max(1.8, Math.min(9.5, pt.z));
                             } else {
-                                // 창고 실내 이동 범위 제한
                                 tx = Math.max(-2.35, Math.min(2.35, pt.x));
                                 const maxZ = isDoorOpen && Math.abs(tx) < 0.36 ? 5.5 : 1.15;
                                 tz = Math.max(-0.55, Math.min(maxZ, pt.z));
@@ -1822,7 +2353,6 @@
                 onPointerUp(t.clientX, t.clientY);
             });
 
-            // 상단 문 닫기/열기 버튼 이벤트 (시점 고정)
             const doorBtn = document.getElementById('btn-toggle-door');
             doorBtn.addEventListener('mousedown', (e) => e.stopPropagation());
             doorBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
@@ -1833,7 +2363,20 @@
                 toggleDoor();
             });
 
-            // 조명 토글 버튼
+            const goInsideBtn = document.getElementById('btn-go-inside');
+            goInsideBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+            goInsideBtn.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+            goInsideBtn.addEventListener('mouseup', (e) => e.stopPropagation());
+            goInsideBtn.addEventListener('touchend', (e) => e.stopPropagation());
+            goInsideBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                moveTarget = null;
+                targetRing.visible = false;
+                camera.position.set(0, 1.45, 0.95);
+                yaw = 0;
+                pitch = 0.02;
+            });
+
             document.getElementById('btn-toggle-lights').addEventListener('click', () => {
                 lightsOn = !lightsOn;
                 pendantLight.visible = lightsOn;
@@ -1841,7 +2384,6 @@
                 ambientLight.intensity = lightsOn ? (isDay ? 0.9 : 0.8) : (isDay ? 0.65 : 0.25);
             });
 
-            // 낮/밤 토글 버튼
             document.getElementById('btn-toggle-time').addEventListener('click', (e) => {
                 isDay = !isDay;
                 if (isDay) {
@@ -1856,6 +2398,8 @@
                     fireLight.intensity = 0;
                     flames.forEach(f => f.visible = false);
                     embers.visible = false;
+                    if (sunGroup) sunGroup.visible = true;
+                    if (cloudGroup) cloudGroup.visible = true;
                     e.currentTarget.textContent = '☀️ 낮';
                 } else {
                     scene.background.setHex(0x0c0b0e);
@@ -1868,6 +2412,8 @@
                     winGlassMat.color.setHex(0x162238);
                     flames.forEach(f => f.visible = true);
                     embers.visible = true;
+                    if (sunGroup) sunGroup.visible = false;
+                    if (cloudGroup) cloudGroup.visible = false;
                     e.currentTarget.textContent = '🌙 밤';
                 }
             });
@@ -1877,12 +2423,10 @@
             requestAnimationFrame(animate);
             const t = performance.now() * 0.001;
 
-            // 시점 적용
             camera.rotation.order = 'YXZ';
             camera.rotation.y = yaw;
             camera.rotation.x = pitch;
 
-            // 이동 처리
             const speed = 0.05;
             const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
             const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -1909,15 +2453,13 @@
                 }
             }
 
-            // 벽 및 닫힌 문 충돌 제한 (창고 안과 마당 영역 구분)
             if (isManualMoving || moveTarget) {
                 const currentlyInYard = camera.position.z > 1.5;
                 if (currentlyInYard) {
-                    nextPos.x = Math.max(-8.8, Math.min(5.1, nextPos.x));
+                    nextPos.x = Math.max(-8.8, Math.min(7.1, nextPos.x));
                     const minZ = isDoorOpen && Math.abs(nextPos.x) < 0.36 ? -0.55 : 1.8;
                     nextPos.z = Math.max(minZ, Math.min(9.5, nextPos.z));
 
-                    // 본채(houseGroup: X -6.3 ~ 3.3, Z 7.2 ~ 10.4) 안으로 들어가지 않도록 차단
                     if (nextPos.x > -6.55 && nextPos.x < 3.55 && nextPos.z > 6.85) {
                         if (camera.position.z <= 6.85) {
                             nextPos.z = 6.85;
@@ -1937,16 +2479,20 @@
             }
             camera.position.copy(nextPos);
 
-            // 문 부드러운 개폐 (양쪽 문 모두 작동)
             leftDoorPivot.rotation.y += (-doorAngleTarget - leftDoorPivot.rotation.y) * 0.1;
             rightDoorPivot.rotation.y += (doorAngleTarget - rightDoorPivot.rotation.y) * 0.1;
 
-            // 천장 실링팬 날개 부드러운 회전
             if (ceilingFanBlades) {
                 ceilingFanBlades.rotation.y -= 0.035;
             }
 
-            // 불꽃 일렁임 (밤에만 켜짐)
+            if (isDay && cloudGroup) {
+                cloudGroup.children.forEach(cloud => {
+                    cloud.position.z += cloud.userData.speed * 0.015;
+                    if (cloud.position.z > 28) cloud.position.z = -24;
+                });
+            }
+
             if (!isDay) {
                 fireLight.intensity = 3.0 + Math.sin(t * 9) * 0.4 + Math.cos(t * 15) * 0.25;
                 flames.forEach(f => {
