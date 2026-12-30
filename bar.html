@@ -45,7 +45,7 @@
                 💡 조명
             </button>
             <button id="btn-toggle-time" class="glass-panel hover:bg-amber-900/40 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 transition shadow-lg">
-                ☀️ 낮
+                🌙 밤
             </button>
         </div>
     </div>
@@ -65,7 +65,7 @@
         let pendantLight, pendantBulbMat, ceilingFanBlades;
         let sunGroup, cloudGroup;
         let lightsOn = true;
-        let isDay = true;
+        let isDay = false;
 
         // 화로 위치 (뒷벽 중앙)
         const firePos = { x: 0, z: -0.95 };
@@ -87,8 +87,8 @@
         let emberPositions;
 
         // 카메라 시점 및 입력 제어 변수
-        let yaw = 0.56;
-        let pitch = 0.04;
+        let yaw = 0;
+        let pitch = 0.02;
         let isDragging = false;
         let pointerDownPos = { x: 0, y: 0 };
         let lastPointerPos = { x: 0, y: 0 };
@@ -289,11 +289,11 @@
 
         function init() {
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x87b5e6);
-            scene.fog = new THREE.FogExp2(0x87b5e6, 0.015);
+            scene.background = new THREE.Color(0x0c0b0e);
+            scene.fog = new THREE.FogExp2(0x0c0b0e, 0.042);
 
             camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
-            camera.position.set(1.85, 1.45, 5.85);
+            camera.position.set(0, 1.45, 0.95);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -311,26 +311,28 @@
             buildStringLights();
             setupEvents();
 
-            // 시작 시 낮 모드 상태 반영
-            fireLight.intensity = 0;
-            flames.forEach(f => f.visible = false);
-            embers.visible = false;
+            // 시작 시 밤 모드 상태 반영
+            winGlassMat.color.setHex(0x162238);
+            flames.forEach(f => f.visible = true);
+            embers.visible = true;
+            if (sunGroup) sunGroup.visible = false;
+            if (cloudGroup) cloudGroup.visible = false;
 
             animate();
         }
 
         function setupLights() {
-            ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+            ambientLight = new THREE.AmbientLight(0x2e2a38, 0.8);
             scene.add(ambientLight);
 
-            fireLight = new THREE.PointLight(0xff7b29, 0, 16, 1.4);
+            fireLight = new THREE.PointLight(0xff7b29, 3.0, 16, 1.4);
             fireLight.position.set(firePos.x, 1.0, firePos.z + 0.5);
             fireLight.castShadow = true;
             fireLight.shadow.mapSize.width = 1024;
             fireLight.shadow.mapSize.height = 1024;
             scene.add(fireLight);
 
-            moonLight = new THREE.DirectionalLight(0xfff4d6, 0.85);
+            moonLight = new THREE.DirectionalLight(0x5b7bb5, 0.45);
             moonLight.position.set(12, 8, -10);
             scene.add(moonLight);
         }
