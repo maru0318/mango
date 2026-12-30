@@ -615,6 +615,103 @@
             const pergolaGroup = new THREE.Group();
             pergolaGroup.position.set(0, 0, 3.6);
 
+            // 4개 철제 기둥
+            const pWidth = 3.8;
+            const pDepth = 2.6;
+            const pHeightF = 2.55; // 앞쪽(창고 쪽) 낮은 높이
+            const pHeightB = 2.95; // 뒤쪽(집 쪽) 높은 높이
+            [
+                [-pWidth / 2, -pDepth / 2, pHeightF],
+                [pWidth / 2, -pDepth / 2, pHeightF],
+                [-pWidth / 2, pDepth / 2, pHeightB],
+                [pWidth / 2, pDepth / 2, pHeightB]
+            ].forEach(([px, pz, ph]) => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, ph, 0.11), steelMat);
+                post.position.set(px, ph / 2, pz);
+                post.castShadow = true;
+                post.receiveShadow = true;
+                pergolaGroup.add(post);
+            });
+
+            // 경사진 상단 철제 프레임 그룹
+            const roofFrameGroup = new THREE.Group();
+            const slopeAngle = Math.atan2(pHeightB - pHeightF, pDepth);
+            roofFrameGroup.position.set(0, (pHeightF + pHeightB) / 2, 0);
+            roofFrameGroup.rotation.x = -slopeAngle;
+
+            const beamLenZ = Math.hypot(pDepth, pHeightB - pHeightF) + 0.5;
+            // 세로(Z) 방향 프레임 보 (좌/중/우)
+            [-pWidth / 2, 0, pWidth / 2].forEach(bx => {
+                const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, beamLenZ), steelMat);
+                beamZ.position.set(bx, 0, 0);
+                beamZ.castShadow = true;
+                roofFrameGroup.add(beamZ);
+            });
+
+            // 가로(X) 방향 프레임 보 (앞/중/뒤)
+            [-beamLenZ / 2 + 0.15, 0, beamLenZ / 2 - 0.15].forEach(bz => {
+                const beamX = new THREE.Mesh(new THREE.BoxGeometry(pWidth + 0.5, 0.08, 0.08), steelMat);
+                beamX.position.set(0, 0, bz);
+                beamX.castShadow = true;
+                roofFrameGroup.add(beamX);
+            });
+
+            // 태양광 패널 (3열 x 2행 배열)
+            const solarMat = new THREE.MeshStandardMaterial({
+                map: solarTex,
+                roughness: 0.25,
+                metalness: 0.65
+            });
+            const panelFrameMat = new THREE.MeshStandardMaterial({ color: 0xc8cdd4, metalness: 0.8, roughness: 0.3 });
+            const panelW = (pWidth + 0.35) / 3 - 0.06;
+            const panelD = beamLenZ / 2 - 0.06;
+
+            for (let col = -1; col <= 1; col++) {
+                for (let row = 0; row < 2; row++) {
+                    const px = col * (panelW + 0.06);
+                    const pz = (row === 0 ? -1 : 1) * (panelD / 2 + 0.03);
+
+                    const pFrame = new THREE.Mesh(new THREE.BoxGeometry(panelW + 0.04, 0.04, panelD + 0.04), panelFrameMat);
+                    pFrame.position.set(px, 0.06, pz);
+                    roofFrameGroup.add(pFrame);
+
+                    const panel = new THREE.Mesh(new THREE.BoxGeometry(panelW, 0.045, panelD), solarMat);
+                    panel.position.set(px, 0.062, pz);
+                    panel.castShadow = true;
+                    panel.receiveShadow = true;
+                    roofFrameGroup.add(panel);
+                }
+            }
+
+            // 파고라 처마 스트링 전구 장식
+            const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
+            [-pWidth / 2 - 0.05, pWidth / 2 + 0.05].forEach(bx => {
+                for (let z = -1.1; z <= 1.1; z += 0.72) {
+                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), bulbMat);
+                    bulb.position.set(bx, -0.09, z);
+                    roofFrameGroup.add(bulb);
+                }
+            });
+
+            pergolaGroup.add(roofFrameGroup);
+
+            // 사진 속 왼쪽 기둥에 부착된 주황색 인버터(배전함)
+            const inverterMat = new THREE.MeshStandardMaterial({ color: 0xe68a2e, roughness: 0.45, metalness: 0.25 });
+            const inverter = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.14), inverterMat);
+            inverter.position.set(-pWidth / 2, 1.85, pDepth / 2 - 0.11);
+            inverter.castShadow = true;
+            pergolaGroup.add(inverter);
+
+            const inverterScreen = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.14, 0.12),
+                new THREE.MeshBasicMaterial({ color: 0x1e242b })
+            );
+            inverterScreen.position.set(-pWidth / 2, 1.88, pDepth / 2 - 0.182);
+            inverterScreen.rotation.y = Math.PI;
+            pergolaGroup.add(inverterScreen);
+
+            scene.add(pergolaGroup);
+
             // 3. 초록색 원목 피크닉 테이블 (사진과 동일한 A프레임 구조, 현재 초록색 고정)
             const picnicMat = new THREE.MeshStandardMaterial({ color: 0x265c3a, roughness: 0.8 });
             const picnicGroup = new THREE.Group();
@@ -733,13 +830,14 @@
 
             // 양쪽 측면 삼각형 박공(합각벽) 및 서까래 처마
             const gableShape = new THREE.Shape();
-            gableShape.moveTo(-1.6, 0);
-            gableShape.lineTo(1.6, 0);
-            gableShape.lineTo(0, 1.05);
+            gableShape.moveTo(-1.62, 0);
+            gableShape.lineTo(1.62, 0);
+            gableShape.lineTo(0, 1.08);
             gableShape.closePath();
-            const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.2, bevelEnabled: false });
-            [-4.8, 4.6].forEach(gx => {
-                const gable = new THREE.Mesh(gableGeo, fasciaMat);
+            const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.25, bevelEnabled: false });
+            const gableMat = new THREE.MeshStandardMaterial({ color: 0x3a261a, roughness: 0.85, side: THREE.DoubleSide });
+            [-4.85, 4.6].forEach(gx => {
+                const gable = new THREE.Mesh(gableGeo, gableMat);
                 gable.rotation.y = Math.PI / 2;
                 gable.position.set(gx, 2.68, 0);
                 houseGroup.add(gable);
@@ -1818,6 +1916,19 @@
                     nextPos.x = Math.max(-8.8, Math.min(5.1, nextPos.x));
                     const minZ = isDoorOpen && Math.abs(nextPos.x) < 0.36 ? -0.55 : 1.8;
                     nextPos.z = Math.max(minZ, Math.min(9.5, nextPos.z));
+
+                    // 본채(houseGroup: X -6.3 ~ 3.3, Z 7.2 ~ 10.4) 안으로 들어가지 않도록 차단
+                    if (nextPos.x > -6.55 && nextPos.x < 3.55 && nextPos.z > 6.85) {
+                        if (camera.position.z <= 6.85) {
+                            nextPos.z = 6.85;
+                        } else if (camera.position.x <= -6.55) {
+                            nextPos.x = -6.55;
+                        } else if (camera.position.x >= 3.55) {
+                            nextPos.x = 3.55;
+                        } else {
+                            nextPos.z = 6.85;
+                        }
+                    }
                 } else {
                     nextPos.x = Math.max(-2.35, Math.min(2.35, nextPos.x));
                     const maxZ = isDoorOpen && Math.abs(nextPos.x) < 0.36 ? 7.8 : 1.15;
