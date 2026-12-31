@@ -140,21 +140,94 @@
             return tex;
         }
 
-        // 콘크리트 바닥 텍스처 생성
+        // 마당 콘크리트 바닥 텍스처 생성
         function createConcreteTexture() {
             const c = document.createElement('canvas');
-            c.width = 512; c.height = 512;
+            c.width = 512;
+            c.height = 512;
             const ctx = c.getContext('2d');
-            ctx.fillStyle = '#3b3a3e';
+            ctx.fillStyle = '#736f6a';
             ctx.fillRect(0, 0, 512, 512);
             for (let i = 0; i < 6000; i++) {
-                const v = 45 + Math.floor(Math.random() * 40);
-                ctx.fillStyle = `rgba(${v},${v},${v + 2},0.35)`;
+                const v = 90 + Math.floor(Math.random() * 55);
+                ctx.fillStyle = `rgba(${v},${v - 2},${v - 5},0.28)`;
                 ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
             }
             const tex = new THREE.CanvasTexture(c);
             tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(3, 2);
+            tex.repeat.set(6, 5);
+            return tex;
+        }
+
+        // 30cm x 30cm 조립식 우드 데크 격자 바닥재 텍스처 생성 (라이트 네이비, 창고 5.5m x 3.0m 기준)
+        function createDeckTileTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            // 타일 사이 어두운 네이비/차콜 줄눈
+            ctx.fillStyle = '#181e28';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const drawTile = (ox, oy, vertical) => {
+                const size = 256;
+                const pad = 4;
+                const inner = size - pad * 2;
+                const slats = 4;
+                const gap = 3;
+                const slatW = (inner - gap * (slats - 1)) / slats;
+
+                for (let i = 0; i < slats; i++) {
+                    // 사진과 유사한 차분한 라이트 네이비 / 슬레이트 블루그레이 톤
+                    const baseR = 66 + (i % 2 === 0 ? 4 : -4) + (vertical ? 3 : -3);
+                    const baseG = 78 + (i % 2 === 0 ? 5 : -4) + (vertical ? 3 : -3);
+                    const baseB = 96 + (i % 2 === 0 ? 6 : -5) + (vertical ? 4 : -3);
+
+                    const sx = vertical ? ox + pad + i * (slatW + gap) : ox + pad;
+                    const sy = vertical ? oy + pad : oy + pad + i * (slatW + gap);
+                    const sw = vertical ? slatW : inner;
+                    const sh = vertical ? inner : slatW;
+
+                    const grad = vertical
+                        ? ctx.createLinearGradient(sx, 0, sx + sw, 0)
+                        : ctx.createLinearGradient(0, sy, 0, sy + sh);
+
+                    grad.addColorStop(0, `rgb(${baseR - 8}, ${baseG - 8}, ${baseB - 8})`);
+                    grad.addColorStop(0.5, `rgb(${baseR + 10}, ${baseG + 11}, ${baseB + 12})`);
+                    grad.addColorStop(1, `rgb(${baseR - 10}, ${baseG - 10}, ${baseB - 10})`);
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(sx, sy, sw, sh);
+
+                    // 사진 속 타일 표면의 미세한 세로/가로 빗살(나뭇결) 질감
+                    ctx.strokeStyle = 'rgba(205, 220, 240, 0.08)';
+                    ctx.lineWidth = 1;
+                    for (let g = 0; g < 10; g++) {
+                        ctx.beginPath();
+                        if (vertical) {
+                            const gx = sx + 3 + (g * (sw - 6)) / 9;
+                            ctx.moveTo(gx, sy);
+                            ctx.lineTo(gx, sy + sh);
+                        } else {
+                            const gy = sy + 3 + (g * (sh - 6)) / 9;
+                            ctx.moveTo(sx, gy);
+                            ctx.lineTo(sx + sw, gy);
+                        }
+                        ctx.stroke();
+                    }
+                }
+            };
+
+            // 2x2 교차 패턴 (타일 1장 = 0.30m)
+            drawTile(0, 0, true);
+            drawTile(256, 0, false);
+            drawTile(0, 256, false);
+            drawTile(256, 256, true);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            // 1회 반복 = 0.60m (타일 2장) -> 5.5m x 3.0m 바닥에 딱 30cm 규격
+            tex.repeat.set(5.5 / 0.6, 3.0 / 0.6);
             return tex;
         }
 
@@ -456,7 +529,7 @@
         function buildWarehouse() {
             const wallTex = createCozyWallTexture();
             const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
-            const floorMat = new THREE.MeshStandardMaterial({ map: createConcreteTexture(), roughness: 0.88, metalness: 0.1 });
+            const floorMat = new THREE.MeshStandardMaterial({ map: createDeckTileTexture(), roughness: 0.82, metalness: 0.08 });
             const doorWoodMat = new THREE.MeshStandardMaterial({ color: 0x6b442a, roughness: 0.72, metalness: 0.05 });
             const doorPanelMat = new THREE.MeshStandardMaterial({ color: 0x563520, roughness: 0.8, metalness: 0.05 });
             const doorGlassMat = new THREE.MeshStandardMaterial({
