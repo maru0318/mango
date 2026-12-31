@@ -657,24 +657,24 @@
 
             doorMeshes = [...leftLeaf.clickable, ...rightLeaf.clickable];
 
-            // 왼쪽 벽 창문
+            // 왼쪽 벽 창문 (우드 루버 몰딩과 겹치지 않도록 높이 상향)
             const windowFrameMat = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.78, metalness: 0.05 });
             winGlassMat = new THREE.MeshBasicMaterial({ color: 0x9ec9f5 });
             const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.1), winGlassMat);
-            winGlass.position.set(-2.648, 1.55, 0);
+            winGlass.position.set(-2.648, 1.72, 0);
             winGlass.rotation.y = Math.PI / 2;
             scene.add(winGlass);
 
             const frameTop = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 1.48), windowFrameMat);
-            frameTop.position.set(-2.63, 2.11, 0);
+            frameTop.position.set(-2.63, 2.28, 0);
             scene.add(frameTop);
 
             const frameBottom = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 1.48), windowFrameMat);
-            frameBottom.position.set(-2.63, 0.99, 0);
+            frameBottom.position.set(-2.63, 1.16, 0);
             scene.add(frameBottom);
 
             const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.19, 0.07), windowFrameMat);
-            frameLeft.position.set(-2.63, 1.55, -0.705);
+            frameLeft.position.set(-2.63, 1.72, -0.705);
             scene.add(frameLeft);
 
             const frameRight = frameLeft.clone();
@@ -682,11 +682,11 @@
             scene.add(frameRight);
 
             const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.1, 0.04), windowFrameMat);
-            mullionV.position.set(-2.635, 1.55, 0);
+            mullionV.position.set(-2.635, 1.72, 0);
             scene.add(mullionV);
 
             const mullionH = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 1.4), windowFrameMat);
-            mullionH.position.set(-2.635, 1.55, 0);
+            mullionH.position.set(-2.635, 1.72, 0);
             scene.add(mullionH);
 
             // 창고 전통 기와 맞배지붕
