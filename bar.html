@@ -50,12 +50,20 @@
         </div>
     </div>
 
-    <!-- 하단 모바일 이동 패드 (위 · 아래 · 좌 · 우) -->
-    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 flex gap-2 z-10 pointer-events-auto">
-        <button data-key="KeyW" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">↑</button>
-        <button data-key="KeyS" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">↓</button>
-        <button data-key="KeyA" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">←</button>
-        <button data-key="KeyD" class="move-btn glass-panel active:bg-amber-500/40 rounded-xl w-12 h-12 flex items-center justify-center text-lg shadow-lg">→</button>
+    <!-- 하단 모바일 원형 조그셔틀 이동 패드 -->
+    <div class="fixed bottom-5 right-5 z-10 pointer-events-auto">
+        <div class="glass-panel relative w-32 h-32 rounded-full flex items-center justify-center shadow-2xl border border-amber-200/30">
+            <!-- 상 (↑) -->
+            <button data-key="KeyW" class="move-btn absolute top-1.5 left-1/2 -translate-x-1/2 w-10 h-10 rounded-full hover:bg-amber-500/25 active:bg-amber-500/45 flex items-center justify-center text-base text-amber-100 transition">▲</button>
+            <!-- 하 (↓) -->
+            <button data-key="KeyS" class="move-btn absolute bottom-1.5 left-1/2 -translate-x-1/2 w-10 h-10 rounded-full hover:bg-amber-500/25 active:bg-amber-500/45 flex items-center justify-center text-base text-amber-100 transition">▼</button>
+            <!-- 좌 (←) -->
+            <button data-key="KeyA" class="move-btn absolute left-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full hover:bg-amber-500/25 active:bg-amber-500/45 flex items-center justify-center text-base text-amber-100 transition">◀</button>
+            <!-- 우 (→) -->
+            <button data-key="KeyD" class="move-btn absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full hover:bg-amber-500/25 active:bg-amber-500/45 flex items-center justify-center text-base text-amber-100 transition">▶</button>
+            <!-- 중앙 조그 다이얼 장식 -->
+            <div class="w-9 h-9 rounded-full bg-amber-950/60 border border-amber-200/25 shadow-inner pointer-events-none"></div>
+        </div>
     </div>
 
     <script>
@@ -83,10 +91,10 @@
         let isHouseDoorOpen = false;
         let houseDoorAngleTarget = 0;
 
-        // 본채 확장 방 문(큰방2, 작은방1, 주방) 개폐 관련 변수
+        // 본채 방문 및 주방 측면 문 개폐 관련 변수
         let roomDoors = [];
         let roomDoorMeshes = [];
-
+        let kitchenSideDoor = null;
         // 바닥 클릭 이동 관련 변수
         let floorMeshes = [];
         let moveTarget = null;
@@ -1145,80 +1153,158 @@
 
             scene.add(picnicGroup);
 
-            // 4. 붉은 벽돌 본채 주택 (창고 맞은편, Z = 8.8) - 내부 진입 가능하도록 벽/문 개방형 구조
+            // 4. 붉은 벽돌 본채 주택 (창고 맞은편, Z = 8.8) - 확장된 내부 구조 + 주방 측면 문
             const houseGroup = new THREE.Group();
             houseGroup.position.set(-1.5, 0, 8.8);
 
-            const brickMat = new THREE.MeshStandardMaterial({
-                map: createBrickTexture(),
-                roughness: 0.9
-            });
-            const innerWallMat = new THREE.MeshStandardMaterial({ color: 0xf4eee2, roughness: 0.92, side: THREE.DoubleSide });
-            const houseFloorMat = new THREE.MeshStandardMaterial({ map: createHouseFloorTexture(), roughness: 0.72 });
-            const foyerTileMat = new THREE.MeshStandardMaterial({ color: 0x4b515a, roughness: 0.68 });
+            const brickMat = new THREE.MeshStandardMaterial({ map: createBrickTexture(), roughness: 0.92 });
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x5c5b5e, roughness: 0.9 });
+            const innerWallMat = new THREE.MeshStandardMaterial({ color: 0xdfd8cb, roughness: 0.95 });
+            const houseFloorMat = new THREE.MeshStandardMaterial({ map: createHouseFloorTexture(), roughness: 0.68 });
+            const foyerTileMat = new THREE.MeshStandardMaterial({ color: 0x454952, roughness: 0.6 });
 
-            // 본채 외벽 (소파 뒷편 z > 1.5 구간은 확장 공간으로 개방, 현관문 개구부 x: 3.21 ~ 4.39)
-            // 왼쪽(화장실·큰방2 방향)을 -6.8까지 확장하여 거실 창문 3개가 모두 거실 안에 위치하도록 조정
-            const leftWallH = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 7.4), brickMat);
-            leftWallH.position.set(-6.8, 1.375, 2.1);
-            houseGroup.add(leftWallH);
+            // 하단 기단부 (확장된 x: -6.7 ~ 4.9, z: -1.5 ~ 5.6 기준)
+            const houseBase = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.52, 7.2), baseMat);
+            houseBase.position.set(-0.9, 0.26, 2.05);
+            houseBase.receiveShadow = true;
+            houseGroup.add(houseBase);
 
-            const rightWallH = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 7.4), brickMat);
-            rightWallH.position.set(5.0, 1.375, 2.1);
-            houseGroup.add(rightWallH);
+            // 앞벽 (z = -1.5, 현관문 x: 3.22 ~ 4.38 개구부 확보)
+            const frontWallLeft = new THREE.Mesh(new THREE.BoxGeometry(10.02, 2.75, 0.2), brickMat);
+            frontWallLeft.position.set(-1.79, 1.375, -1.5);
+            frontWallLeft.castShadow = true;
+            frontWallLeft.receiveShadow = true;
+            houseGroup.add(frontWallLeft);
 
-            // 확장 공간 뒷벽 (z = 5.7)
-            const backWallH = new THREE.Mesh(new THREE.BoxGeometry(12.0, 2.75, 0.2), brickMat);
-            backWallH.position.set(-0.9, 1.375, 5.7);
-            backWallH.castShadow = true;
-            backWallH.receiveShadow = true;
-            houseGroup.add(backWallH);
+            const frontWallRight = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.75, 0.2), brickMat);
+            frontWallRight.position.set(4.69, 1.375, -1.5);
+            houseGroup.add(frontWallRight);
 
-            // 앞벽 (왼쪽 넓은 면, 오른쪽 좁은 면, 문 위, 문 아래 계단턱)
-            const frontLeftH = new THREE.Mesh(new THREE.BoxGeometry(10.11, 2.75, 0.2), brickMat);
-            frontLeftH.position.set(-1.845, 1.375, -1.5);
-            frontLeftH.castShadow = true;
-            frontLeftH.receiveShadow = true;
-            houseGroup.add(frontLeftH);
-
-            const frontRightH = new THREE.Mesh(new THREE.BoxGeometry(0.71, 2.75, 0.2), brickMat);
-            frontRightH.position.set(4.745, 1.375, -1.5);
-            frontRightH.castShadow = true;
-            houseGroup.add(frontRightH);
-
-            const frontTopH = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.22, 0.2), brickMat);
-            frontTopH.position.set(3.80, 2.64, -1.5);
-            houseGroup.add(frontTopH);
-
-            const frontThresholdH = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.51, 0.2), brickMat);
-            frontThresholdH.position.set(3.80, 0.255, -1.5);
-            houseGroup.add(frontThresholdH);
-
-            // 실내 벽지 마감 (따뜻한 아이보리)
-            const inBack = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 2.75), innerWallMat);
-            inBack.position.set(-0.9, 1.375, 5.59);
-            inBack.rotation.y = Math.PI;
-            houseGroup.add(inBack);
-
-            const inLeft = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 2.75), innerWallMat);
-            inLeft.position.set(-6.69, 1.375, 2.1);
-            inLeft.rotation.y = Math.PI / 2;
-            houseGroup.add(inLeft);
-
-            const inRight = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 2.75), innerWallMat);
-            inRight.position.set(4.89, 1.375, 2.1);
-            inRight.rotation.y = -Math.PI / 2;
-            houseGroup.add(inRight);
+            const frontWallTop = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.25, 0.2), brickMat);
+            frontWallTop.position.set(3.8, 2.625, -1.5);
+            houseGroup.add(frontWallTop);
 
             // 앞벽 실내 벽지 마감 (벽돌 대신 따뜻한 아이보리)
             const inFrontLeft = new THREE.Mesh(new THREE.PlaneGeometry(9.91, 2.75), innerWallMat);
             inFrontLeft.position.set(-1.745, 1.375, -1.39);
             houseGroup.add(inFrontLeft);
 
-            // 본채 실내 바닥 (기존 거실 + 소파 뒷편 확장 공간)
+            // 왼쪽 외벽 (화장실/큰방2 쪽, x = -6.8)
+            const leftWallH = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 7.2), brickMat);
+            leftWallH.position.set(-6.8, 1.375, 2.05);
+            leftWallH.castShadow = true;
+            houseGroup.add(leftWallH);
+
+            const inLeft = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 2.75), innerWallMat);
+            inLeft.position.set(-6.69, 1.375, 2.1);
+            inLeft.rotation.y = Math.PI / 2;
+            houseGroup.add(inLeft);
+
+            // 뒷벽 (z = 5.7)
+            const backWallH = new THREE.Mesh(new THREE.BoxGeometry(11.8, 2.75, 0.2), brickMat);
+            backWallH.position.set(-0.9, 1.375, 5.7);
+            backWallH.castShadow = true;
+            houseGroup.add(backWallH);
+
+            const inBack = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 2.75), innerWallMat);
+            inBack.position.set(-0.9, 1.375, 5.59);
+            inBack.rotation.y = Math.PI;
+            houseGroup.add(inBack);
+
+            // 오른쪽 벽 (주방 x = 5.0 쪽 측면 외벽에 문 개구부 z: 4.10 ~ 5.00 추가)
+            const rightWallHFront = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 5.7), brickMat);
+            rightWallHFront.position.set(5.0, 1.375, 1.25);
+            houseGroup.add(rightWallHFront);
+
+            const rightWallHBack = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 0.8), brickMat);
+            rightWallHBack.position.set(5.0, 1.375, 5.4);
+            houseGroup.add(rightWallHBack);
+
+            const rightWallHTop = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.25, 0.9), brickMat);
+            rightWallHTop.position.set(5.0, 2.625, 4.55);
+            houseGroup.add(rightWallHTop);
+
+            const rightWallHThresh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.51, 0.9), brickMat);
+            rightWallHThresh.position.set(5.0, 0.255, 4.55);
+            houseGroup.add(rightWallHThresh);
+
+            const inRightFront = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 2.75), innerWallMat);
+            inRightFront.position.set(4.89, 1.375, 1.35);
+            inRightFront.rotation.y = -Math.PI / 2;
+            houseGroup.add(inRightFront);
+
+            const inRightBack = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 2.75), innerWallMat);
+            inRightBack.position.set(4.89, 1.375, 5.3);
+            inRightBack.rotation.y = -Math.PI / 2;
+            houseGroup.add(inRightBack);
+
+            // 주방 측면 외벽 문 (클릭해서 열고 닫기)
+            const kSideFrameMat = new THREE.MeshStandardMaterial({ color: 0xbfc5cd, roughness: 0.45, metalness: 0.35 });
+            const kSideDoorMat = new THREE.MeshStandardMaterial({ color: 0xd0d5dc, roughness: 0.38, metalness: 0.4 });
+            const kSideGlassMat = new THREE.MeshStandardMaterial({ color: 0x4b5c6e, roughness: 0.15, metalness: 0.65 });
+            const kSideChromeMat = new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.18, metalness: 0.9 });
+
+            const ksTop = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.94), kSideFrameMat);
+            ksTop.position.set(5.0, 2.50, 4.55);
+            houseGroup.add(ksTop);
+            [4.10, 5.00].forEach(fz => {
+                const ksSide = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.0, 0.06), kSideFrameMat);
+                ksSide.position.set(5.0, 1.52, fz);
+                houseGroup.add(ksSide);
+            });
+
+            const ksPivot = new THREE.Group();
+            ksPivot.position.set(5.0, 0.52, 4.13);
+            ksPivot.rotation.y = Math.PI / 2;
+
+            const ksLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.96, 0.06), kSideDoorMat);
+            ksLeaf.position.set(0.42, 0.98, 0);
+            ksLeaf.castShadow = true;
+            ksPivot.add(ksLeaf);
+
+            [-0.033, 0.033].forEach(zOff => {
+                const ksGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.62), kSideGlassMat);
+                ksGlass.position.set(0.42, 1.38, zOff);
+                if (zOff < 0) ksGlass.rotation.y = Math.PI;
+                ksPivot.add(ksGlass);
+            });
+
+            const ksHandleIn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 10), kSideChromeMat);
+            ksHandleIn.position.set(0.74, 0.95, -0.06);
+            ksPivot.add(ksHandleIn);
+            const ksHandleOut = ksHandleIn.clone();
+            ksHandleOut.position.z = 0.06;
+            ksPivot.add(ksHandleOut);
+
+            const ksDoorData = {
+                pivot: ksPivot,
+                isOpen: false,
+                target: Math.PI / 2,
+                baseRot: Math.PI / 2,
+                openAngle: 1.48,
+                meshes: [ksLeaf, ksHandleIn, ksHandleOut]
+            };
+            [ksLeaf, ksHandleIn, ksHandleOut].forEach(m => { m.userData.roomDoor = ksDoorData; });
+            kitchenSideDoor = ksDoorData;
+            roomDoors.push(ksDoorData);
+            roomDoorMeshes.push(ksLeaf, ksHandleIn, ksHandleOut);
+            houseGroup.add(ksPivot);
+
+            // 주방 측면 문 바깥쪽 계단
+            for (let s = 0; s < 4; s++) {
+                const kStep = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.32, 0.13, 1.15),
+                    new THREE.MeshStandardMaterial({ color: 0x9c6548, roughness: 0.9 })
+                );
+                kStep.position.set(6.02 - s * 0.30, 0.065 + s * 0.13, 4.55);
+                kStep.receiveShadow = true;
+                houseGroup.add(kStep);
+            }
+
+            // 본채 실내 바닥 (기존 거실 + 확장 공간 - 기단부 윗면 0.52와 겹치지 않도록 0.532로 상승)
             const houseInnerFloor = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 7.0), houseFloorMat);
             houseInnerFloor.rotation.x = -Math.PI / 2;
-            houseInnerFloor.position.set(-0.9, 0.52, 2.1);
+            houseInnerFloor.position.set(-0.9, 0.532, 2.1);
             houseInnerFloor.receiveShadow = true;
             houseGroup.add(houseInnerFloor);
             floorMeshes.push(houseInnerFloor);
@@ -1226,24 +1312,22 @@
             // 현관 타일 구역
             const foyerFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.0), foyerTileMat);
             foyerFloor.rotation.x = -Math.PI / 2;
-            foyerFloor.position.set(3.65, 0.525, -0.35);
+            foyerFloor.position.set(3.65, 0.536, -0.35);
             foyerFloor.receiveShadow = true;
             houseGroup.add(foyerFloor);
 
             // 실내 천장
-            const houseCeiling = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 7.0), new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.95 }));
+            const houseCeiling = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 7.0), new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.96 }));
             houseCeiling.rotation.x = Math.PI / 2;
             houseCeiling.position.set(-0.9, 2.72, 2.1);
             houseGroup.add(houseCeiling);
 
-            // === 방1.png 평면도 기준 실내 구조 재구성 ===
-            // (현관문에서 안을 바라볼 때: 앞쪽 z=-1.4~1.8 [화장실|거실|현관], 뒤쪽 z=1.8~5.6 [큰방2|큰방1|작은방/부엌])
-            const partWallMat = new THREE.MeshStandardMaterial({ color: 0xf2ece1, roughness: 0.9 });
+            // === 방1.png 평면도 기준 실내 구조 ===
+            const partWallMat = new THREE.MeshStandardMaterial({ color: 0xd9d2c5, roughness: 0.95 });
             const rDoorFrameMat = new THREE.MeshStandardMaterial({ color: 0x5c4330, roughness: 0.75 });
             const rDoorMat = new THREE.MeshStandardMaterial({ color: 0xd8c3a5, roughness: 0.65 });
             const rKnobMat = new THREE.MeshStandardMaterial({ color: 0xd4b06a, metalness: 0.85, roughness: 0.25 });
 
-            // 문 생성 헬퍼 (axis: 'x'는 가로벽, 'z'는 세로벽)
             function addRoomWallWithDoor(axis, fixedCoord, start, end, doorCenter, doorW = 0.86, openAngle = -1.52) {
                 const doorH = 1.98;
                 const w1 = (doorCenter - doorW / 2) - start;
@@ -1270,7 +1354,6 @@
                 else hdr.position.set(fixedCoord, 0.52 + doorH + (2.22 - doorH) / 2, doorCenter);
                 houseGroup.add(hdr);
 
-                // 문틀
                 const fTopGeo = axis === 'x'
                     ? new THREE.BoxGeometry(doorW + 0.08, 0.06, 0.18)
                     : new THREE.BoxGeometry(0.18, 0.06, doorW + 0.08);
@@ -1286,7 +1369,6 @@
                     houseGroup.add(fs);
                 });
 
-                // 피벗 방문 (기본 열림)
                 const pivot = new THREE.Group();
                 if (axis === 'x') {
                     pivot.position.set(doorCenter - doorW / 2 + 0.02, 0.52, fixedCoord);
@@ -1320,25 +1402,24 @@
             addRoomWallWithDoor('x', 1.8, -6.7, -1.5, -2.9, 0.86, 1.52);   // 거실 ↔ 큰방2 문
             addRoomWallWithDoor('x', 1.8, -1.5,  2.4,  1.2, 0.86, 1.52);   // 거실 ↔ 큰방1 문
 
-            // 2. 큰방2 ↔ 큰방1 사이 벽 (x = -1.5, z: 1.8 ~ 5.6)
+            // 2. 큰방2 ↔ 큰방1 사이 벽
             const bigRoomDiv = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.22, 3.8), partWallMat);
             bigRoomDiv.position.set(-1.5, 1.63, 3.7);
             houseGroup.add(bigRoomDiv);
 
-            // 3. 거실 ↔ 화장실 벽 (x = -4.2, z: -1.4 ~ 1.8) + 화장실 문 (거실 창문과 겹치지 않음)
+            // 3. 거실 ↔ 화장실 벽 (거실 창문과 겹치지 않음)
             addRoomWallWithDoor('z', -4.2, -1.4, 1.8, 0.0, 0.82, 1.52);
 
-            // 4. 오른쪽 열 경계벽 (현관/거실/작은방/큰방1/부엌, x = 2.4)
-            // 현관(z: -1.4 ~ 0.7) 개방형 + 작은방(z: 0.7 ~ 3.2) 문(거실쪽) + 부엌(z: 3.2 ~ 5.6) 문(큰방1쪽)
+            // 4. 오른쪽 열 경계벽 (현관/거실/작은방/큰방1/부엌)
             addRoomWallWithDoor('z', 2.4, 0.7, 3.2, 1.3, 0.84, -1.52);     // 거실 ↔ 작은방 문
             addRoomWallWithDoor('z', 2.4, 3.2, 5.6, 4.9, 0.84, -1.52);     // 큰방1 ↔ 부엌 문
 
-            // 5. 현관 ↔ 작은방 가로벽 (z = 0.7, x: 2.4 ~ 4.9)
+            // 5. 현관 ↔ 작은방 가로벽
             const foyerSmallWall = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.22, 0.14), partWallMat);
             foyerSmallWall.position.set(3.65, 1.63, 0.7);
             houseGroup.add(foyerSmallWall);
 
-            // 6. 작은방 ↔ 부엌 가로벽 (z = 3.2, x: 2.4 ~ 4.9)
+            // 6. 작은방 ↔ 부엌 가로벽
             const smallKitchenWall = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.22, 0.14), partWallMat);
             smallKitchenWall.position.set(3.65, 1.63, 3.2);
             houseGroup.add(smallKitchenWall);
@@ -1353,12 +1434,12 @@
             ].forEach(lp => {
                 const rLamp = new THREE.Mesh(
                     new THREE.CylinderGeometry(0.18, 0.18, 0.04, 16),
-                    new THREE.MeshBasicMaterial({ color: 0xfff3d4 })
+                    new THREE.MeshBasicMaterial({ color: 0xf2e3c2 })
                 );
                 rLamp.position.set(lp.x, 2.69, lp.z);
                 houseGroup.add(rLamp);
 
-                const rLight = new THREE.PointLight(0xffe6bd, 0.65, 7, 1.5);
+                const rLight = new THREE.PointLight(0xffdfb0, 0.35, 6.5, 1.6);
                 rLight.position.set(lp.x, 2.45, lp.z);
                 houseGroup.add(rLight);
             });
@@ -1369,7 +1450,7 @@
             const mattressMat2 = new THREE.MeshStandardMaterial({ color: 0xe6dcd1, roughness: 0.9 });
             const pillowMat = new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.95 });
 
-            // 큰방2 (x: -6.7 ~ -1.5, z: 1.8 ~ 5.6) - 퀸 침대 + 옷장
+            // 큰방2 - 퀸 침대 + 옷장
             const bed2Base = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.28, 2.05), bedFrameMat);
             bed2Base.position.set(-4.1, 0.66, 4.35);
             houseGroup.add(bed2Base);
@@ -1388,7 +1469,7 @@
             wardrobe.position.set(-6.25, 1.445, 3.2);
             houseGroup.add(wardrobe);
 
-            // 큰방1 (x: -1.1 ~ 2.4, z: 1.8 ~ 5.6) - 더블 침대 + 협탁
+            // 큰방1 - 더블 침대 + 협탁
             const bed1Base = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.28, 2.0), bedFrameMat);
             bed1Base.position.set(0.3, 0.66, 4.35);
             houseGroup.add(bed1Base);
@@ -1404,7 +1485,7 @@
             night1.position.set(1.45, 0.745, 5.15);
             houseGroup.add(night1);
 
-            // 작은방 (x: 2.4 ~ 4.9, z: 0.7 ~ 3.2) - 싱글 침대 + 책상
+            // 작은방 - 싱글 침대 + 책상
             const sBedBase = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.26, 1.85), bedFrameMat);
             sBedBase.position.set(4.25, 0.65, 2.0);
             houseGroup.add(sBedBase);
@@ -1418,7 +1499,7 @@
             deskTop.position.set(3.2, 1.24, 2.65);
             houseGroup.add(deskTop);
 
-            // 부엌 (x: 2.4 ~ 4.9, z: 3.2 ~ 5.6) - 싱크대 + 상부장 + 가스레인지 (반대쪽 벽 z = 3.2 쪽 부착)
+            // 부엌 - 싱크대 + 상부장 + 가스레인지 (z = 3.2 쪽 벽 부착)
             const kitchenCabMat = new THREE.MeshStandardMaterial({ color: 0xe6e4df, roughness: 0.55 });
             const counterMat = new THREE.MeshStandardMaterial({ color: 0x3b3f47, roughness: 0.45, metalness: 0.2 });
             const kBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.82, 0.62), kitchenCabMat);
@@ -1437,13 +1518,13 @@
             kStove.position.set(4.25, 1.395, 3.58);
             houseGroup.add(kStove);
 
-            // 화장실 (x: -6.7 ~ -4.2, z: -1.4 ~ 1.8) - 바닥 타일 + 변기 + 세면대
+            // 화장실 - 바닥 타일 + 변기 + 세면대
             const bathTile = new THREE.Mesh(
                 new THREE.PlaneGeometry(2.45, 3.15),
                 new THREE.MeshStandardMaterial({ color: 0x8d9aa6, roughness: 0.55 })
             );
             bathTile.rotation.x = -Math.PI / 2;
-            bathTile.position.set(-5.45, 0.526, 0.2);
+            bathTile.position.set(-5.45, 0.537, 0.2);
             houseGroup.add(bathTile);
             const bathWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.25 });
             const wcBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.56), bathWhiteMat);
@@ -1459,7 +1540,7 @@
             basinStand.position.set(-5.95, 0.88, 1.15);
             houseGroup.add(basinStand);
 
-            // 실내 가구: 신발장
+            // 신발장
             const shoeCabinet = new THREE.Mesh(
                 new THREE.BoxGeometry(0.38, 1.05, 0.88),
                 new THREE.MeshStandardMaterial({ color: 0xd8c3a5, roughness: 0.72 })
@@ -1467,16 +1548,16 @@
             shoeCabinet.position.set(4.65, 1.045, -0.92);
             houseGroup.add(shoeCabinet);
 
-            // 실내 가구: 거실 러그
+            // 거실 러그
             const rug = new THREE.Mesh(
                 new THREE.PlaneGeometry(3.2, 1.65),
                 new THREE.MeshStandardMaterial({ color: 0xc2b29b, roughness: 0.98 })
             );
             rug.rotation.x = -Math.PI / 2;
-            rug.position.set(0.2, 0.528, 0.15);
+            rug.position.set(0.2, 0.539, 0.15);
             houseGroup.add(rug);
 
-            // 실내 가구: 원목 거실 테이블
+            // 원목 거실 테이블
             const coffeeTop = new THREE.Mesh(
                 new THREE.BoxGeometry(1.15, 0.06, 0.58),
                 new THREE.MeshStandardMaterial({ color: 0x8a5e3b, roughness: 0.65 })
@@ -1493,16 +1574,16 @@
             });
 
             // 실내 천장 LED 조명
-            houseLampBulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3d4 });
+            houseLampBulbMat = new THREE.MeshBasicMaterial({ color: 0xf2e3c2 });
             const houseLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 24), houseLampBulbMat);
             houseLamp.position.set(1.2, 2.69, 0.0);
             houseGroup.add(houseLamp);
 
-            houseInsideLight = new THREE.PointLight(0xffe6bd, 1.5, 12, 1.4);
+            houseInsideLight = new THREE.PointLight(0xffdfb0, 0.85, 10, 1.6);
             houseInsideLight.position.set(1.2, 2.45, 0.0);
             houseGroup.add(houseInsideLight);
 
-            // 본채 지붕 (확장된 본채 전체 x: -6.9 ~ 5.1, z: -1.6 ~ 5.7 위를 덮도록 조정, 천장 y=2.72 위로 유지)
+            // 본채 지붕 (확장된 본채 전체 덮기)
             const houseRoofMat = new THREE.MeshStandardMaterial({
                 map: createTileTexture(11, 3),
                 roughness: 0.72,
@@ -1526,7 +1607,7 @@
             houseRidge.position.set(-0.9, 4.32, 2.05);
             houseGroup.add(houseRidge);
 
-            // 본채 양옆 박공 삼각형 벽 (확장된 본채 깊이 z: -1.6 ~ 5.7에 맞춤)
+            // 본채 양옆 박공 삼각형 벽
             const houseGableShape = new THREE.Shape();
             houseGableShape.moveTo(-3.65, 0);
             houseGableShape.lineTo(3.65, 0);
@@ -1546,7 +1627,6 @@
             const doorGlassMat = new THREE.MeshStandardMaterial({ color: 0x4b5c6e, roughness: 0.15, metalness: 0.65 });
             const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6e8eb, roughness: 0.18, metalness: 0.9 });
 
-            // 고정 문틀
             const frameTopH = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.06, 0.12), doorFrameMat);
             frameTopH.position.set(3.8, 2.50, -1.55);
             houseGroup.add(frameTopH);
@@ -1558,7 +1638,6 @@
                 houseDoorMeshes.push(fSide);
             });
 
-            // 왼쪽 고정 보조문 (사각 유리 7단)
             const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 1.94, 0.08), doorBodyMat);
             sideDoor.position.set(4.20, 1.52, -1.55);
             houseGroup.add(sideDoor);
@@ -1576,7 +1655,6 @@
                 houseDoorMeshes.push(sGlass);
             }
 
-            // 열리는 주 현관문 피벗 (오른쪽 힌지 기준, 안쪽으로 열림)
             houseDoorPivot = new THREE.Group();
             houseDoorPivot.position.set(3.28, 1.52, -1.55);
 
@@ -1614,7 +1692,7 @@
 
             houseGroup.add(houseDoorPivot);
 
-            // 계단 (황토/벽돌 느낌)
+            // 현관 계단
             for (let s = 0; s < 4; s++) {
                 const step = new THREE.Mesh(
                     new THREE.BoxGeometry(1.75, 0.13, 0.32),
@@ -1625,7 +1703,7 @@
                 houseGroup.add(step);
             }
 
-            // 스테인리스 계단 난간 (둥근 볼 마감 기둥 + 경사 손잡이)
+            // 스테인리스 계단 난간
             const railMat = new THREE.MeshStandardMaterial({ color: 0xd0d6de, metalness: 0.88, roughness: 0.18 });
             const stairRailGroup = new THREE.Group();
             const railX = 4.60;
@@ -1679,6 +1757,7 @@
             porchLight.position.set(3.2, 2.25, -1.68);
             houseGroup.add(porchLight);
 
+            // 거실 창문 3개 (외부/내부 동일 위치)
             const hWinMat = new THREE.MeshBasicMaterial({ color: 0x6ea8d6 });
             const hWinFrameMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.8 });
             [-3.1, -0.7, 1.7].forEach(wx => {
@@ -1711,7 +1790,7 @@
                 midH.position.set(wx, 1.48, -1.62);
                 houseGroup.add(midH);
 
-                // 실내 측 동일 위치 창문 3개
+                // 실내 측 동일 위치 창문
                 const inWin = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.05), hWinMat);
                 inWin.position.set(wx, 1.48, -1.38);
                 houseGroup.add(inWin);
@@ -2110,7 +2189,7 @@
             linkWallCap.position.set(4.385, 1.5, 1.55);
             wallGroup.add(linkWallCap);
 
-            // 대문 기둥과 두겁석 (문짝 없음)
+            // 대문 기둥과 두겁석
             const gateGroup = new THREE.Group();
             gateGroup.position.set(6.25, 0, 1.55);
             [-1.35, 1.35].forEach(gx => {
@@ -2126,7 +2205,7 @@
             wallGroup.add(gateGroup);
             scene.add(wallGroup);
 
-            // 6-1. 작은 창고 (시멘트/황토 외벽 + 골슬레이트 지붕) & 야외 수돗가
+            // 6-1. 작은 창고 & 야외 수돗가
             const sideUtilityGroup = new THREE.Group();
 
             const shedGroup = new THREE.Group();
@@ -2812,12 +2891,16 @@
                         const floorHits = raycaster.intersectObjects(floorMeshes);
                         if (floorHits.length > 0) {
                             const pt = floorHits[0].point;
-                            const isInHouse = pt.z > 7.4;
+                            const isInHouse = pt.z > 7.4 && pt.x <= 3.5;
+                            const isKitchenOutside = pt.x > 3.5 && pt.z > 7.4;
                             const isInYard = pt.z > 1.5 && pt.z <= 7.4;
                             let tx, tz;
                             if (isInHouse) {
-                                tx = Math.max(-7.9, Math.min(3.1, pt.x));
+                                tx = Math.max(-7.9, Math.min(3.3, pt.x));
                                 tz = Math.max(7.6, Math.min(14.1, pt.z));
+                            } else if (isKitchenOutside) {
+                                tx = Math.max(3.6, Math.min(6.2, pt.x));
+                                tz = Math.max(7.6, Math.min(15.2, pt.z));
                             } else if (isInYard) {
                                 tx = Math.max(-8.8, Math.min(7.1, pt.x));
                                 tz = Math.max(1.8, Math.min(6.85, pt.z));
@@ -2967,20 +3050,33 @@
             }
 
             if (isManualMoving || moveTarget) {
-                const currentlyInHouse = camera.position.z > 7.35;
+                const currentlyInHouse = camera.position.z > 7.35 && camera.position.x <= 3.5;
+                const currentlyKitchenOut = camera.position.z > 7.35 && camera.position.x > 3.5;
                 const currentlyInYard = camera.position.z > 1.5 && camera.position.z <= 7.35;
 
+                // 주방 측면 문 실제 월드 좌표: x = 3.5, z = 12.9 ~ 13.8 (충분한 여유 구간 포함)
+                const isNearKitchenDoorZ =
+                    (camera.position.z > 12.2 && camera.position.z < 14.5) ||
+                    (nextPos.z > 12.2 && nextPos.z < 14.5);
+                const canUseKitchenSide = Boolean(kitchenSideDoor && kitchenSideDoor.isOpen && isNearKitchenDoorZ);
+
                 if (currentlyInHouse) {
-                    nextPos.x = Math.max(-7.9, Math.min(3.1, nextPos.x));
+                    const maxX = canUseKitchenSide ? 6.2 : 3.3;
+                    nextPos.x = Math.max(-7.9, Math.min(maxX, nextPos.x));
                     const canExitHouse = isHouseDoorOpen && nextPos.x > 1.85 && nextPos.x < 2.65;
                     const minZ = canExitHouse ? 5.8 : 7.55;
                     nextPos.z = Math.max(minZ, Math.min(14.1, nextPos.z));
-                    nextPos.y = 1.85;
+                    nextPos.y = (canUseKitchenSide && nextPos.x > 3.5) ? 1.45 : 1.85;
+                } else if (currentlyKitchenOut) {
+                    const minX = canUseKitchenSide ? -7.9 : 3.6;
+                    nextPos.x = Math.max(minX, Math.min(6.2, nextPos.x));
+                    nextPos.z = Math.max(1.8, Math.min(15.2, nextPos.z));
+                    nextPos.y = nextPos.x <= 3.5 ? 1.85 : 1.45;
                 } else if (currentlyInYard) {
                     nextPos.x = Math.max(-8.8, Math.min(7.1, nextPos.x));
                     const minZ = isDoorOpen && Math.abs(nextPos.x) < 0.36 ? -0.55 : 1.8;
                     const canEnterHouse = isHouseDoorOpen && nextPos.x > 1.85 && nextPos.x < 2.65;
-                    const maxZ = canEnterHouse ? 8.5 : 6.85;
+                    const maxZ = nextPos.x > 3.5 ? 15.2 : (canEnterHouse ? 8.5 : 6.85);
                     nextPos.z = Math.max(minZ, Math.min(maxZ, nextPos.z));
                     nextPos.y = 1.45;
                 } else {
